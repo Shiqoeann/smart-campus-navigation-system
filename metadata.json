@@ -1,0 +1,6 @@
+{
+  "name": "SmartCampus MKU - Navigation & AI Timetable",
+  "description": "AI-powered Campus Navigation, Interactive 3D/2D Leaflet Map, Personal Timetable to Route Assistant, QR Positioning, and Kognitiv Core AI for Mount Kenya University.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GROQ_API"]
+}
