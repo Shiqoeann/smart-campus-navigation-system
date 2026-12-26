@@ -6,7 +6,7 @@ Campus navigation, timetable, and AI assistant platform for Mount Kenya Universi
 
 - Node.js 22 or later
 - PostgreSQL 16 or later
-- A Groq API key to enable generative AI responses (optional)
+- A Groq API key to enable generative AI responses 
 
 ## Local setup
 
