@@ -6,12 +6,11 @@ A mobile-responsive web application that combines an interactive campus map, an 
 
 **Status:** Academic project under functional testing and campus validation.
 
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-
+![React]
+![TypeScript]
+![Node.js]
+![PostgreSQL]
+![Docker]
 ## Table of contents
 
 - [Problem statement](#problem-statement)
@@ -198,8 +197,6 @@ For macOS/Linux, use `cp .env.example .env` and edit the file.
 | `DATABASE_URL` | Required for local Node development; Compose supplies its internal URL automatically. |
 | `GROQ_API_KEY` / `KOGNITIV_API_KEY` | Optional hosted interpretation. Leave blank for the local assistant. |
 
-Never commit `.env`, database exports containing private data, real user credentials or API keys. Bootstrap settings create an account; changing them does not reset an existing account's password. Remove bootstrap credentials from the environment after initial provisioning.
-
 ### 3. Start the application
 
 ```powershell
@@ -255,11 +252,8 @@ A synthetic CSV is provided at [demo/teaching-timetable.csv](demo/teaching-timet
 
 See the [demonstration guide](demo/README.md) and [presentation notes](docs/PROJECT_PRESENTATION.md).
 
-## Screenshots
-
-Add authentic screenshots from a successful application run to [docs/screenshots/](docs/screenshots/). The [screenshot checklist](docs/screenshots/README.md) supplies recommended filenames, captions and Markdown snippets for embedding them here.
-
-Screenshot evidence is intentionally pending until the project owner captures the application locally.
+## Screenshots 
+From the login of the application and its working screenshots provided in the smart_campus_documentation/docs/screenshots/screenshots report evidence
 
 ## Testing and validation
 
@@ -299,8 +293,6 @@ My contributions to the project include:
 - Manually correcting campus building coordinates and identifying the discrepancy between updated building pins and older QR markers.
 - Running Windows/Docker builds, checking the running containers and reporting map-provider, QR and deployment errors during iterative debugging.
 - Refining the project scope to focus on normal teaching schedules and the integrated navigation assistant.
-
-This section describes documented project involvement; any additional code contributions should be added only if personally completed and supported by commits or other evidence.
 
 ## Future improvements
 
