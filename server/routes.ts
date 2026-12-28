@@ -35,6 +35,8 @@ apiRouter.post('/auth/student/register', asyncHandler(async (req: Request, res: 
     return res.status(400).json({ error: 'A valid name, email, and password of at least 8 characters are required.' });
   }
 
+  if (typeof studentId !== 'string' || !studentId.trim()) return res.status(400).json({error:'Registration number required.'});
+  if (db.getState().users.some(u => u.studentId?.toLowerCase() === studentId.trim().toLowerCase())) return res.status(409).json({error:'Registration number already registered.'});
   const existing = db.findUserByEmail(email);
   if (existing) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
@@ -45,9 +47,8 @@ apiRouter.post('/auth/student/register', asyncHandler(async (req: Request, res: 
       email: email.trim().toLowerCase(),
       name: name.trim(),
       role: 'STUDENT',
-      studentId: studentId || `MKU/${new Date().getFullYear()}/${Math.floor(10000 + Math.random() * 90000)}`,
-      program: program || 'Bachelor of Science in Information Technology',
-      yearOfStudy: 2,
+      studentId: studentId.trim().toUpperCase(),
+      program: typeof program === 'string' ? program.trim() : undefined,
     },
     password
   );
@@ -67,7 +68,7 @@ const loginForRole = (role: UserRole): RequestHandler => asyncHandler((req: Requ
     return res.status(400).json({ error: 'Email and password are required.' });
   }
 
-  const user = db.findUserByEmail(email);
+  const user = db.findUserByEmail(email.trim()) || (role === "STUDENT" ? db.getState().users.find(u => u.studentId?.toLowerCase() === email.trim().toLowerCase()) : undefined);
   if (
     !user ||
     (user.role !== role && !(role === 'ADMIN' && user.role === 'SUPER_ADMIN')) ||
@@ -111,11 +112,20 @@ apiRouter.get('/campus', (_req: Request, res: Response) => {
     facilities: state.facilities,
     nodes: state.campusNodes,
     edges: state.campusEdges,
-    qrLocations: state.qrLocations,
+    qrLocations: db.getQRLocations(),
     courses: state.courses,
     lecturers: state.lecturers,
   });
 });
+
+
+
+apiRouter.put('/user/me/academic', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const { program, yearOfStudy, semester } = req.body;
+  if (req.user!.role !== 'STUDENT') return res.status(403).json({error: 'Students only'});
+  if (typeof program !== 'string' || !program.trim() || program.length > 200 || !Number.isInteger(yearOfStudy) || yearOfStudy < 1 || yearOfStudy > 7 || ![1,2,3].includes(semester)) return res.status(400).json({error: 'Choose a valid programme, year and semester.'});
+  return res.json({user: await db.updateAcademicProfile(req.user!.id, program.trim(), yearOfStudy, semester)});
+}));
 
 apiRouter.get('/user/me', (req: AuthenticatedRequest, res: Response) => {
   return res.json({ user: req.user });
@@ -166,10 +176,28 @@ apiRouter.get('/edges', (_req: Request, res: Response) => {
 // 3. TIMETABLE ENDPOINTS
 // ==========================================
 
+apiRouter.get('/published/programs', (_req,res) => res.json([...new Set((db.getState().publishedSchedules || []).filter(s=>s.kind==='teaching').map(s=>s.program))]));
+apiRouter.get('/admin/schedules', requireRole(['ADMIN','SUPER_ADMIN']), (_req,res)=>res.json((db.getState().publishedSchedules || []).filter(s=>s.kind==='teaching')));
+apiRouter.post('/admin/lecturers', requireRole(['SUPER_ADMIN']), asyncHandler(async(req,res)=>{
+ const {email,name,password}=req.body;
+ if(typeof email!=='string'||!email.includes('@')||typeof name!=='string'||!name.trim()||typeof password!=='string'||password.length<12) return res.status(400).json({error:'Name, email and password (12+ characters) required.'});
+ if(db.findUserByEmail(email.trim())) return res.status(409).json({error:'Account exists.'});
+ await db.createUser({email:email.trim(),name:name.trim(),role:'ADMIN'},password);res.json({ok:true});
+}));
+apiRouter.post('/admin/schedules', requireRole(['ADMIN','SUPER_ADMIN']), asyncHandler(async(req,res)=>{
+ const {program,year,semester,kind,entries}=req.body;
+ if(typeof program!=='string'||!program.trim()||!Number.isInteger(year)||year<1||year>7||![1,2,3].includes(semester)||kind!=='teaching'||!Array.isArray(entries)||!entries.length||entries.length>1000) return res.status(400).json({error:'Invalid cohort or empty schedule.'});
+ const time=/^([01]\d|2[0-3]):[0-5]\d$/;
+ if(entries.some(e=>!e||typeof e.courseCode!=='string'||typeof e.courseName!=='string'||!e.courseCode.trim()||!e.courseName.trim()||!time.test(e.startTime)||!time.test(e.endTime)||e.startTime>=e.endTime||!['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].includes(e.dayOfWeek))) return res.status(400).json({error:'Check course, day and times.'});
+ const state=db.getState(); const schedules=state.publishedSchedules || [];
+ const id=JSON.stringify([program.trim().toLowerCase(),year,semester,kind]);
+ const clean=entries.map((e,i)=>{const room=db.getRoomById(Number(e.roomId));const b=db.getBuildingById(room?.buildingId||Number(e.buildingId));return {courseCode:e.courseCode.trim(),courseName:e.courseName.trim(),lecturerName:e.lecturerName||'',dayOfWeek:e.dayOfWeek,startTime:e.startTime,endTime:e.endTime,colorTag:e.colorTag||'purple',id:-(i+1),studentId:0,buildingId:b?.id||0,buildingName:b?.name||e.buildingName||'',buildingCode:b?.code||'',roomId:room?.id||0,roomName:room?.name||e.roomName||'',roomCode:room?.code||'',nodeId:undefined};});
+ state.publishedSchedules=[...schedules.filter(s=>s.id!==id),{id,program:program.trim(),year,semester,kind,entries:clean}]; await db.saveState();res.json({ok:true});
+}));
 apiRouter.get('/timetable', (req: AuthenticatedRequest, res: Response) => {
   const studentId = req.user!.id;
   const entries = db.getTimetableForStudent(studentId);
-  return res.json({ entries, total: entries.length });
+  return res.json({ entries, total: entries.length, published: db.getPublishedForStudent(studentId,'teaching').length>0 });
 });
 
 apiRouter.get('/timetable/today', (req: AuthenticatedRequest, res: Response) => {
@@ -212,6 +240,10 @@ apiRouter.get('/student/free-period', (req: AuthenticatedRequest, res: Response)
   return res.json(getNextFreePeriod(studentId, day));
 });
 
+apiRouter.use('/timetable', (req:AuthenticatedRequest,res,next)=>{
+ if(req.method!=='GET'&&req.path!=='/upload'&&db.getPublishedForStudent(req.user!.id,'teaching').length) return res.status(409).json({error:'This teaching timetable is published by your lecturer and is read-only.'});
+ next();
+});
 apiRouter.post('/timetable/bulk', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const studentId = req.user!.id;
   const { entries } = req.body;
@@ -365,7 +397,7 @@ apiRouter.post('/navigation/route', (req: Request, res: Response) => {
 
   // Default start to Main Gate (Node 1) if unspecified
   if (!startNodeId) {
-    startNodeId = 1;
+    return res.status(400).json({error:'Select a starting landmark or position.'});
   }
 
   // 2. Resolve destination node
@@ -389,7 +421,7 @@ apiRouter.post('/navigation/route', (req: Request, res: Response) => {
   }
 
   if (!destinationNodeId) {
-    destinationNodeId = 21; // Default to Block C Room 204
+    return res.status(400).json({error:'No mapped destination entrance. Select a valid route endpoint.'});
   }
 
   const route = calculateDijkstraRoute(Number(startNodeId), Number(destinationNodeId), isAccessible);
@@ -540,7 +572,7 @@ apiRouter.get('/search', (req: Request, res: Response) => {
 apiRouter.post('/chat', async (req: AuthenticatedRequest, res: Response) => {
   const { query, currentLocationName, currentLatitude, currentLongitude, currentQrCode } = req.body;
 
-  if (!query || typeof query !== 'string') {
+  if (!query || typeof query !== 'string' || query.length > 2000) {
     return res.status(400).json({ error: 'Query string is required.' });
   }
 
@@ -554,6 +586,13 @@ apiRouter.post('/chat', async (req: AuthenticatedRequest, res: Response) => {
       currentLongitude,
       currentQrCode,
     });
+    // Imported campus coordinates and paths have not been independently surveyed.
+    aiMessage.actions = aiMessage.actions?.map(action => action.type === 'navigate' && action.payload?.buildingId
+      ? { ...action, type: 'view_building' as const, label: 'Show building on map' }
+      : action).filter(action => action.type !== 'navigate');
+    if (aiMessage.actions?.some(action => action.type === 'view_building' && action.payload?.buildingId)) {
+      aiMessage.content += '\n\nMap pin uses the saved campus directory. The location has not been independently surveyed.';
+    }
     return res.json(aiMessage);
   } catch (err: any) {
     console.error('Chat processing error:', err);
@@ -568,7 +607,16 @@ apiRouter.post('/chat', async (req: AuthenticatedRequest, res: Response) => {
 // 8. ADMIN CRUD ENDPOINTS
 // ==========================================
 
+apiRouter.post('/admin/import-workbench', requireRole(['SUPER_ADMIN']), asyncHandler(async (_req: Request, res: Response) => {
+  const result = db.importWorkbench();
+  await db.saveState();
+  return res.json(result);
+}));
+
+function validBuilding(b:any){return b&&typeof b.name==='string'&&b.name.trim()&&typeof b.code==='string'&&b.code.trim()&&typeof b.latitude==='number'&&Number.isFinite(b.latitude)&&Math.abs(b.latitude)<=90&&typeof b.longitude==='number'&&Number.isFinite(b.longitude)&&Math.abs(b.longitude)<=180&&Number.isInteger(b.floors)&&b.floors>=1;}
+function validRoom(r:any){return r&&typeof r.name==='string'&&r.name.trim()&&typeof r.code==='string'&&r.code.trim()&&db.getBuildingById(Number(r.buildingId))&&Number.isInteger(r.floor)&&r.floor>=-1&&Number.isInteger(r.capacity)&&r.capacity>=0&&['lecture_hall','lab','office','seminar','auditorium','facility'].includes(r.type);}
 apiRouter.post('/admin/buildings', requireRole(['ADMIN', 'SUPER_ADMIN']), asyncHandler(async (req: Request, res: Response) => {
+  if(!validBuilding(req.body))return res.status(400).json({error:"Enter the building name, code, coordinates and floor count."});
   const building = db.saveBuilding(req.body);
   await db.saveState();
   return res.status(201).json(building);
@@ -576,6 +624,7 @@ apiRouter.post('/admin/buildings', requireRole(['ADMIN', 'SUPER_ADMIN']), asyncH
 
 apiRouter.put('/admin/buildings/:id', requireRole(['ADMIN', 'SUPER_ADMIN']), asyncHandler(async (req: Request, res: Response) => {
   const id = parseInt(req.params.id, 10);
+  if(!db.getBuildingById(id)||!validBuilding(req.body))return res.status(400).json({error:"Invalid building or coordinates."});
   const building = db.saveBuilding({ ...req.body, id });
   await db.saveState();
   return res.json(building);
@@ -589,6 +638,7 @@ apiRouter.delete('/admin/buildings/:id', requireRole(['ADMIN', 'SUPER_ADMIN']), 
 }));
 
 apiRouter.post('/admin/rooms', requireRole(['ADMIN', 'SUPER_ADMIN']), asyncHandler(async (req: Request, res: Response) => {
+  if(!validRoom(req.body))return res.status(400).json({error:"Enter a venue name, code, valid building, floor and capacity."});
   const room = db.saveRoom(req.body);
   await db.saveState();
   return res.status(201).json(room);
@@ -596,6 +646,7 @@ apiRouter.post('/admin/rooms', requireRole(['ADMIN', 'SUPER_ADMIN']), asyncHandl
 
 apiRouter.put('/admin/rooms/:id', requireRole(['ADMIN', 'SUPER_ADMIN']), asyncHandler(async (req: Request, res: Response) => {
   const id = parseInt(req.params.id, 10);
+  if(!db.getRoomById(id)||!validRoom(req.body))return res.status(400).json({error:"Invalid venue details."});
   const room = db.saveRoom({ ...req.body, id });
   await db.saveState();
   return res.json(room);
@@ -634,14 +685,12 @@ apiRouter.delete('/admin/edges/:id', requireRole(['ADMIN', 'SUPER_ADMIN']), asyn
   return res.json({ message: 'Edge deleted successfully' });
 }));
 
-apiRouter.post('/admin/reset-db', requireRole(['ADMIN', 'SUPER_ADMIN']), asyncHandler(async (_req: Request, res: Response) => {
-  const state = await db.resetToSeed();
-  const { users: _users, passwords: _passwords, ...publicState } = state;
-  return res.json({ message: 'Database reset to MKU initial seed data', state: publicState });
+apiRouter.post('/admin/reset-db', requireRole(['SUPER_ADMIN']), asyncHandler(async (_req: Request, res: Response) => {
+  return res.status(410).json({error:'Reset is disabled to protect campus data.'});
+
 }));
 
-apiRouter.post('/admin/reset', requireRole(['ADMIN', 'SUPER_ADMIN']), asyncHandler(async (_req: Request, res: Response) => {
-  const state = await db.resetToSeed();
-  const { users: _users, passwords: _passwords, ...publicState } = state;
-  return res.json({ message: 'Database reset to MKU initial seed data', state: publicState });
+apiRouter.post('/admin/reset', requireRole(['SUPER_ADMIN']), asyncHandler(async (_req: Request, res: Response) => {
+  return res.status(410).json({error:'Reset is disabled to protect campus data.'});
+
 }));

@@ -1,0 +1,15 @@
+✔ Workbench import preserves buildings and exact coordinates, and is idempotent (1.073678ms)
+✔ Merged teaching timetable cells from supplied screenshot: seven sessions and correct time boundaries (3.31076ms)
+✔ CSV handles quoted course names and preserves unknown venue (0.39145ms)
+✔ AI location uses exact directory venue rather than a prefix or guessed pin (25.19542ms)
+✔ linked QR markers follow edited building coordinates without resetting the database (0.412853ms)
+✔ manual QR coordinates persist across subsequent building changes; standalone QR is unmapped (0.266351ms)
+✔ HTTP authorization, lecturer publication, correct cohort, read-only student schedule, AI and removed endpoints (154.562462ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 504.387564

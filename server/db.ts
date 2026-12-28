@@ -1,4 +1,6 @@
+import type { AcademicCalendar } from '../src/academicCalendar';
 import crypto from 'crypto';
+import { legacyBuildings, legacyVenues } from './legacyVenues';
 import { Pool } from 'pg';
 import {
   University,
@@ -29,6 +31,8 @@ export interface DatabaseState {
   courses: Course[];
   lecturers: Lecturer[];
   timetableEntries: TimetableEntry[];
+  workbenchImported?: boolean;
+  publishedSchedules?: import("../src/types").PublishedSchedule[];
 }
 
 // Passwords are stored as per-user salted scrypt hashes.
@@ -46,8 +50,8 @@ function getInitialSeedData(): DatabaseState {
     code: 'MKU',
     country: 'Kenya',
     city: 'Thika',
-    latitude: -1.04482,
-    longitude: 37.08162,
+    latitude: -1.04455,
+    longitude: 37.08160,
   };
 
   const campus: Campus = {
@@ -55,8 +59,8 @@ function getInitialSeedData(): DatabaseState {
     universityId: 1,
     name: 'Main Campus (Thika)',
     code: 'MKU-MAIN',
-    latitude: -1.04482,
-    longitude: 37.08162,
+    latitude: -1.04455,
+    longitude: 37.08160,
     zoomLevel: 17,
   };
 
@@ -68,8 +72,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'GATE-A',
       category: 'gate',
       description: 'Primary vehicular and pedestrian campus entrance on General Kago Road with 24/7 security clearance, visitor registration, and campus map kiosk.',
-      latitude: -1.04655,
-      longitude: 37.08059,
+      latitude: -1.046947,
+      longitude:  37.085992 ,
       floors: 1,
       openingHours: '24 Hours (7 Days)',
       departments: ['Campus Security & Safety', 'Visitor Information Desk'],
@@ -82,8 +86,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'ADMIN',
       category: 'administrative',
       description: 'Executive administration complex housing the Founder & Chancellor suite, Vice Chancellor, Academic Registrar, Admissions, Student Finance, and Examinations Directorate.',
-      latitude: -1.04565,
-      longitude: 37.08132,
+      latitude: -1.046803,
+      longitude:  37.085477,
       floors: 6,
       openingHours: '08:00 - 17:00 (Mon - Fri)',
       departments: ['Vice Chancellor Suite', 'Academic Registrar', 'Student Finance & Cashier', 'Admissions Office', 'Examinations Directorate'],
@@ -92,12 +96,12 @@ function getInitialSeedData(): DatabaseState {
     {
       id: 3,
       campusId: 1,
-      name: 'Dr. William S. Ruto Academic Library',
+      name: 'Academic Library',
       code: 'LIB',
       category: 'library',
       description: 'Ultra-modern 4-storey academic library with over 150,000 volumes, automated RFID book loan system, e-resource multimedia hub, silent study carrels, and research thesis repository.',
-      latitude: -1.04505,
-      longitude: 37.08092,
+      latitude: -1.046103,
+      longitude:  37.085442,
       floors: 4,
       openingHours: '07:00 - 22:00 (Mon - Sat), 12:00 - 18:00 (Sun)',
       departments: ['Library Services', 'Research & Post-Graduate Resource Hub', 'Digital Repositories'],
@@ -108,10 +112,11 @@ function getInitialSeedData(): DatabaseState {
       campusId: 1,
       name: 'Block A (School of Computing & Informatics)',
       code: 'BLOCK-A',
+      sideName: 'MLT',
       category: 'academic',
       description: 'School of Computing & Informatics featuring Cisco Networking Lab, Software Engineering Incubator, Data Science Suites, and lecture halls 101 to 305.',
-      latitude: -1.04425,
-      longitude: 37.08152,
+      latitude: -1.045703,
+      longitude:  37.085075,
       floors: 4,
       openingHours: '07:00 - 21:00 (Mon - Sat)',
       departments: ['School of Computing & Informatics', 'Department of Information Technology', 'Cybersecurity Research Wing'],
@@ -122,10 +127,11 @@ function getInitialSeedData(): DatabaseState {
       campusId: 1,
       name: 'Block B (School of Business & Economics)',
       code: 'BLOCK-B',
+      sideName: 'CC',
       category: 'academic',
       description: 'School of Business and Economics, lecture amphitheaters B1 to B6, financial trading room simulator, accounting labs, and graduate seminar rooms.',
-      latitude: -1.04405,
-      longitude: 37.08242,
+      latitude: -1.045094,
+      longitude:  37.084839,
       floors: 3,
       openingHours: '07:00 - 21:00 (Mon - Sat)',
       departments: ['School of Business & Economics', 'Accounting & Finance', 'Management Science & Marketing'],
@@ -136,10 +142,11 @@ function getInitialSeedData(): DatabaseState {
       campusId: 1,
       name: 'Block C (Engineering & Science Complex)',
       code: 'BLOCK-C',
+      sideName: 'FLT',
       category: 'academic',
       description: 'State-of-the-art Engineering and Pure Sciences complex with specialized electronics, physics, chemistry, robotics, and Room 204 Advanced Programming Lab.',
-      latitude: -1.04335,
-      longitude: 37.08192,
+      latitude:  -1.045038,
+      longitude: 37.084597,
       floors: 4,
       openingHours: '07:00 - 21:30 (Mon - Sat)',
       departments: ['School of Engineering & Built Environment', 'Pure and Applied Sciences', 'Biomedical Technology'],
@@ -152,8 +159,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'ICT-CTR',
       category: 'services',
       description: 'Center for Artificial Intelligence, Software Incubation, high-performance GPU cluster, campus fiber core NOC, and 24/7 IT student helpdesk.',
-      latitude: -1.04455,
-      longitude: 37.08282,
+      latitude: -1.045794,
+      longitude:  37.085689,
       floors: 2,
       openingHours: '08:00 - 20:00 (Mon - Sat)',
       departments: ['ICT Support Directorate', 'AI & Robotics Lab', 'Student Incubation Hub'],
@@ -166,8 +173,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'HEALTH',
       category: 'health',
       description: 'Full-service accredited medical centre providing 24/7 outpatient care, clinical triage, licensed pharmacy, inpatient observation, and emergency ambulance dispatch.',
-      latitude: -1.04585,
-      longitude: 37.08272,
+      latitude: -1.043933,
+      longitude:  37.084774,
       floors: 2,
       openingHours: '24 Hours (7 Days)',
       departments: ['Clinical Medicine', 'Nursing Services', 'Pharmacy', 'Counseling & Mental Wellness'],
@@ -180,8 +187,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'STUD-CTR',
       category: 'services',
       description: 'Vibrant student hub featuring subsidized student cafeteria, MKUSA student government secretariat, supermarket, Equity & KCB bank ATMs, and indoor sports hall.',
-      latitude: -1.04525,
-      longitude: 37.08222,
+      latitude: -1.043402,
+      longitude:  37.084672,
       floors: 2,
       openingHours: '06:30 - 22:00 (7 Days)',
       departments: ['Dean of Students', 'MKUSA Student Council', 'Catering & Hospitality'],
@@ -194,8 +201,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'PAVILION',
       category: 'academic',
       description: 'Massive 3,500-capacity indoor auditorium for university graduations, academic symposiums, international conferences, and guest keynotes.',
-      latitude: -1.04285,
-      longitude: 37.08102,
+      latitude: -1.057621,
+      longitude:  37.136064,
       floors: 2,
       openingHours: 'Events Dependent',
       departments: ['Events Management', 'Public Communications'],
@@ -208,8 +215,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'SPORTS',
       category: 'sports',
       description: 'Standard athletics running track, FIFA-standard football pitch, basketball court, lawn tennis, volleyball court, and fully equipped fitness gym.',
-      latitude: -1.04255,
-      longitude: 37.08262,
+      latitude: -1.04260,
+      longitude: 37.08258,
       floors: 1,
       openingHours: '06:00 - 19:30 (7 Days)',
       departments: ['Department of Sports and Physical Education'],
@@ -222,8 +229,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'HOSTEL',
       category: 'residential',
       description: 'On-campus student accommodation with study areas, laundry facilities, high-speed Wi-Fi, and 24-hour biometric security access.',
-      latitude: -1.04615,
-      longitude: 37.08342,
+      latitude: -1.046486, 
+      longitude:  37.084748,
       floors: 5,
       openingHours: 'Biometric Access (Residents)',
       departments: ['Hostel Management & Accommodation'],
@@ -236,8 +243,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'GATE-B',
       category: 'gate',
       description: 'Secondary pedestrian exit leading directly towards Thika Commercial District, Garissa Road transit hub, and matatu stages.',
-      latitude: -1.04245,
-      longitude: 37.08022,
+      latitude: -1.044464,
+      longitude: 37.084721,
       floors: 1,
       openingHours: '06:00 - 22:00 (7 Days)',
       departments: ['Campus Security'],
@@ -250,8 +257,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'PHARM',
       category: 'academic',
       description: 'Ultra-modern pharmacy building with pharmacology laboratories, sterile compounding cleanrooms, botanical drug research wing, and pharmaceutical formulation labs.',
-      latitude: -1.04475,
-      longitude: 37.08352,
+      latitude: -1.04478,
+      longitude: 37.08350,
       floors: 4,
       openingHours: '07:30 - 20:00 (Mon - Sat)',
       departments: ['School of Pharmacy', 'Pharmacology & Toxicology', 'Pharmaceutics & Chemistry'],
@@ -264,8 +271,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'MED-SCH',
       category: 'academic',
       description: 'Premier medical training complex with human anatomy dissection theatre, pathology histology labs, and clinical skills simulation ward linking to General Kago Hospital.',
-      latitude: -1.04535,
-      longitude: 37.08322,
+      latitude: -1.04542,
+      longitude: 37.08325,
       floors: 3,
       openingHours: '07:00 - 21:00 (Mon - Sat)',
       departments: ['School of Medicine', 'Human Anatomy', 'Medical Physiology', 'Pathology'],
@@ -278,8 +285,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'BLOCK-E',
       category: 'academic',
       description: 'Faculty of Education and Social Sciences with spacious lecture amphitheaters, micro-teaching laboratories, and psychology observation suites.',
-      latitude: -1.04375,
-      longitude: 37.08302,
+      latitude: -1.04382,
+      longitude: 37.08300,
       floors: 3,
       openingHours: '07:00 - 20:30 (Mon - Sat)',
       departments: ['School of Education', 'Educational Psychology', 'Humanities & Social Sciences'],
@@ -292,8 +299,8 @@ function getInitialSeedData(): DatabaseState {
       code: 'CHAPEL',
       category: 'services',
       description: 'Campus interdenominational chapel, university chaplaincy offices, and dedicated multi-faith prayer and meditation rooms.',
-      latitude: -1.04605,
-      longitude: 37.08192,
+      latitude: -1.047406,
+      longitude:  37.085354,
       floors: 1,
       openingHours: '06:00 - 22:00 (7 Days)',
       departments: ['University Chaplaincy & Pastoral Care'],
@@ -370,7 +377,7 @@ function getInitialSeedData(): DatabaseState {
       buildingId: 4,
       buildingName: 'Block A (Computing & Informatics)',
       buildingCode: 'BLOCK-A',
-      name: 'Lab 1 (Networking & Cisco Lab)',
+      name: 'Lab 1 (IT LAB)',
       code: 'A-LAB1',
       floor: 1,
       wing: 'Ground Floor',
@@ -752,46 +759,46 @@ function getInitialSeedData(): DatabaseState {
 
   // Campus Navigation Nodes (for Dijkstra routing graph)
   const campusNodes: CampusNode[] = [
-    { id: 1, campusId: 1, name: 'Main Gate Entrance', code: 'N-GATE-A', latitude: -1.04655, longitude: 37.08059, floorLevel: 1, type: 'gate', buildingId: 1, isAccessible: true, description: 'Main Gate security checkpoint' },
-    { id: 2, campusId: 1, name: 'South Boulevard Walkway', code: 'N-SOUTH-AVE', latitude: -1.04600, longitude: 37.08087, floorLevel: 1, type: 'path_junction', isAccessible: true, description: 'Junction leading to Admin Block and Library' },
-    { id: 3, campusId: 1, name: 'Library Front Plaza', code: 'N-LIB-PLAZA', latitude: -1.04520, longitude: 37.08082, floorLevel: 1, type: 'building_entrance', buildingId: 3, isAccessible: true, description: 'Entrance to Academic Library' },
-    { id: 4, campusId: 1, name: 'Admin Block Front Entrance', code: 'N-ADM-ENT', latitude: -1.04560, longitude: 37.08127, floorLevel: 1, type: 'building_entrance', buildingId: 2, isAccessible: true, description: 'Administration Block Main Doors' },
+    { id: 1, campusId: 1, name: 'Main Gate Entrance', code: 'N-GATE-A', latitude: -1.04670, longitude: 37.08062, floorLevel: 1, type: 'gate', buildingId: 1, isAccessible: true, description: 'Main Gate security checkpoint' },
+    { id: 2, campusId: 1, name: 'South Boulevard Walkway', code: 'N-SOUTH-AVE', latitude: -1.04610, longitude: 37.08095, floorLevel: 1, type: 'path_junction', isAccessible: true, description: 'Junction leading to Admin Block and Library' },
+    { id: 3, campusId: 1, name: 'Library Front Plaza', code: 'N-LIB-PLAZA', latitude: -1.04510, longitude: 37.08085, floorLevel: 1, type: 'building_entrance', buildingId: 3, isAccessible: true, description: 'Entrance to Academic Library' },
+    { id: 4, campusId: 1, name: 'Admin Block Front Entrance', code: 'N-ADM-ENT', latitude: -1.04580, longitude: 37.08125, floorLevel: 1, type: 'building_entrance', buildingId: 2, isAccessible: true, description: 'Administration Block Main Doors' },
     { id: 5, campusId: 1, name: 'Central Campus Roundabout (Fountain)', code: 'N-FOUNTAIN', latitude: -1.04480, longitude: 37.08157, floorLevel: 1, type: 'landmark', isAccessible: true, description: 'Main campus landmark fountain & direction hub' },
-    { id: 6, campusId: 1, name: 'Block A Entrance (Computing)', code: 'N-BLKA-ENT', latitude: -1.04430, longitude: 37.08147, floorLevel: 1, type: 'building_entrance', buildingId: 4, isAccessible: true, description: 'Block A Ground Floor Entrance' },
-    { id: 7, campusId: 1, name: 'Block B Entrance (Business)', code: 'N-BLKB-ENT', latitude: -1.04410, longitude: 37.08237, floorLevel: 1, type: 'building_entrance', buildingId: 5, isAccessible: true, description: 'Block B Main Entrance' },
-    { id: 8, campusId: 1, name: 'Science & Engineering Courtyard', code: 'N-ENG-COURT', latitude: -1.04360, longitude: 37.08177, floorLevel: 1, type: 'path_junction', isAccessible: true, description: 'Paved walkway between Block A, C, and Pavilion' },
-    { id: 9, campusId: 1, name: 'Block C Ground Floor Entrance', code: 'N-BLKC-ENT', latitude: -1.04340, longitude: 37.08187, floorLevel: 1, type: 'building_entrance', buildingId: 6, isAccessible: true, description: 'Block C Engineering Complex Foyer' },
-    { id: 10, campusId: 1, name: 'Admin Block - Admissions Desk', code: 'N-ADM-ROOM1', latitude: -1.04565, longitude: 37.08132, floorLevel: 1, type: 'room_door', buildingId: 2, roomId: 11, isAccessible: true },
-    { id: 11, campusId: 1, name: 'Admin Block - Finance Office', code: 'N-ADM-ROOM2', latitude: -1.04562, longitude: 37.08135, floorLevel: 1, type: 'room_door', buildingId: 2, roomId: 12, isAccessible: true },
-    { id: 12, campusId: 1, name: 'Library 1st Floor Foyer', code: 'N-LIB-F1', latitude: -1.04505, longitude: 37.08092, floorLevel: 1, type: 'indoor_hallway', buildingId: 3, isAccessible: true },
-    { id: 13, campusId: 1, name: 'Library 2nd Floor E-Resource Hub', code: 'N-LIB-F2', latitude: -1.04505, longitude: 37.08092, floorLevel: 2, type: 'room_door', buildingId: 3, roomId: 9, isAccessible: true },
-    { id: 14, campusId: 1, name: 'Library 3rd Floor Seminar Room', code: 'N-LIB-F3', latitude: -1.04505, longitude: 37.08092, floorLevel: 3, type: 'room_door', buildingId: 3, roomId: 10, isAccessible: true },
-    { id: 15, campusId: 1, name: 'Block A Lab 1 (Cisco Lab)', code: 'N-BLKA-LAB1', latitude: -1.04425, longitude: 37.08152, floorLevel: 1, type: 'room_door', buildingId: 4, roomId: 4, isAccessible: true },
-    { id: 16, campusId: 1, name: 'Block A Room 201 (Lecture Hall)', code: 'N-BLKA-R201', latitude: -1.04425, longitude: 37.08152, floorLevel: 2, type: 'room_door', buildingId: 4, roomId: 5, isAccessible: true },
-    { id: 17, campusId: 1, name: 'Block A Room 305 (Seminar)', code: 'N-BLKA-R305', latitude: -1.04425, longitude: 37.08152, floorLevel: 3, type: 'room_door', buildingId: 4, roomId: 6, isAccessible: true },
-    { id: 18, campusId: 1, name: 'Block B Room 102 (Microeconomics)', code: 'N-BLKB-R102', latitude: -1.04405, longitude: 37.08242, floorLevel: 1, type: 'room_door', buildingId: 5, roomId: 7, isAccessible: true },
-    { id: 19, campusId: 1, name: 'Block B Room 205 (Analytics Lab)', code: 'N-BLKB-R205', latitude: -1.04405, longitude: 37.08242, floorLevel: 2, type: 'room_door', buildingId: 5, roomId: 8, isAccessible: true },
-    { id: 20, campusId: 1, name: 'Block C Ground Floor Lobby', code: 'N-BLKC-F1', latitude: -1.04335, longitude: 37.08192, floorLevel: 1, type: 'indoor_hallway', buildingId: 6, isAccessible: true },
-    { id: 21, campusId: 1, name: 'Block C Room 204 (Structured Programming)', code: 'N-BLKC-R204', latitude: -1.04335, longitude: 37.08192, floorLevel: 2, type: 'room_door', buildingId: 6, roomId: 1, isAccessible: true, description: 'Room 204 East Wing on 2nd Floor' },
-    { id: 22, campusId: 1, name: 'Block C Room 101 (Physics Lab)', code: 'N-BLKC-R101', latitude: -1.04335, longitude: 37.08192, floorLevel: 1, type: 'room_door', buildingId: 6, roomId: 2, isAccessible: true },
-    { id: 23, campusId: 1, name: 'Block C Room 302 (Embedded Systems)', code: 'N-BLKC-R302', latitude: -1.04335, longitude: 37.08192, floorLevel: 3, type: 'room_door', buildingId: 6, roomId: 3, isAccessible: true },
-    { id: 24, campusId: 1, name: 'ICT Center AI Innovation Lab', code: 'N-ICT-AI', latitude: -1.04455, longitude: 37.08282, floorLevel: 1, type: 'room_door', buildingId: 7, roomId: 13, isAccessible: true },
-    { id: 25, campusId: 1, name: 'Health Centre Consultation Room', code: 'N-HLT-CONS', latitude: -1.04585, longitude: 37.08272, floorLevel: 1, type: 'room_door', buildingId: 8, roomId: 15, isAccessible: true },
-    { id: 26, campusId: 1, name: 'Student Centre Mess & Dining Entrance', code: 'N-MESS-ENT', latitude: -1.04525, longitude: 37.08222, floorLevel: 1, type: 'building_entrance', buildingId: 9, isAccessible: true },
-    { id: 27, campusId: 1, name: 'Student Centre Dean Advisory Office', code: 'N-STUD-DEAN', latitude: -1.04525, longitude: 37.08222, floorLevel: 2, type: 'room_door', buildingId: 9, roomId: 14, isAccessible: true },
-    { id: 28, campusId: 1, name: 'Graduation Pavilion Main Entry', code: 'N-PAV-ENT', latitude: -1.04290, longitude: 37.08102, floorLevel: 1, type: 'building_entrance', buildingId: 10, isAccessible: true },
-    { id: 29, campusId: 1, name: 'Sports Grounds Gate', code: 'N-SPORTS-GATE', latitude: -1.04270, longitude: 37.08257, floorLevel: 1, type: 'gate', buildingId: 11, isAccessible: true },
-    { id: 30, campusId: 1, name: 'Hostels H1 Foyer Entrance', code: 'N-HOSTEL-ENT', latitude: -1.04610, longitude: 37.08337, floorLevel: 1, type: 'building_entrance', buildingId: 12, isAccessible: true },
-    { id: 31, campusId: 1, name: 'Pedestrian Gate B (Town Side)', code: 'N-GATE-B', latitude: -1.04245, longitude: 37.08022, floorLevel: 1, type: 'gate', buildingId: 13, isAccessible: true },
+    { id: 6, campusId: 1, name: 'Block A Entrance (Computing)', code: 'N-BLKA-ENT', latitude: -1.04435, longitude: 37.08148, floorLevel: 1, type: 'building_entrance', buildingId: 4, isAccessible: true, description: 'Block A Ground Floor Entrance' },
+    { id: 7, campusId: 1, name: 'Block B Entrance (Business)', code: 'N-BLKB-ENT', latitude: -1.04410, longitude: 37.08248, floorLevel: 1, type: 'building_entrance', buildingId: 5, isAccessible: true, description: 'Block B Main Entrance' },
+    { id: 8, campusId: 1, name: 'Science & Engineering Courtyard', code: 'N-ENG-COURT', latitude: -1.04380, longitude: 37.08178, floorLevel: 1, type: 'path_junction', isAccessible: true, description: 'Paved walkway between Block A, C, and Pavilion' },
+    { id: 9, campusId: 1, name: 'Block C Ground Floor Entrance', code: 'N-BLKC-ENT', latitude: -1.04350, longitude: 37.08192, floorLevel: 1, type: 'building_entrance', buildingId: 6, isAccessible: true, description: 'Block C Engineering Complex Foyer' },
+    { id: 10, campusId: 1, name: 'Admin Block - Admissions Desk', code: 'N-ADM-ROOM1', latitude: -1.04582, longitude: 37.08128, floorLevel: 1, type: 'room_door', buildingId: 2, roomId: 11, isAccessible: true },
+    { id: 11, campusId: 1, name: 'Admin Block - Finance Office', code: 'N-ADM-ROOM2', latitude: -1.04577, longitude: 37.08131, floorLevel: 1, type: 'room_door', buildingId: 2, roomId: 12, isAccessible: true },
+    { id: 12, campusId: 1, name: 'Library 1st Floor Foyer', code: 'N-LIB-F1', latitude: -1.04512, longitude: 37.08088, floorLevel: 1, type: 'indoor_hallway', buildingId: 3, isAccessible: true },
+    { id: 13, campusId: 1, name: 'Library 2nd Floor E-Resource Hub', code: 'N-LIB-F2', latitude: -1.04510, longitude: 37.08085, floorLevel: 2, type: 'room_door', buildingId: 3, roomId: 9, isAccessible: true },
+    { id: 14, campusId: 1, name: 'Library 3rd Floor Seminar Room', code: 'N-LIB-F3', latitude: -1.04508, longitude: 37.08083, floorLevel: 3, type: 'room_door', buildingId: 3, roomId: 10, isAccessible: true },
+    { id: 15, campusId: 1, name: 'Block A Lab 1 (Cisco Lab)', code: 'N-BLKA-LAB1', latitude: -1.04435, longitude: 37.08148, floorLevel: 1, type: 'room_door', buildingId: 4, roomId: 4, isAccessible: true },
+    { id: 16, campusId: 1, name: 'Block A Room 201 (Lecture Hall)', code: 'N-BLKA-R201', latitude: -1.04435, longitude: 37.08148, floorLevel: 2, type: 'room_door', buildingId: 4, roomId: 5, isAccessible: true },
+    { id: 17, campusId: 1, name: 'Block A Room 305 (Seminar)', code: 'N-BLKA-R305', latitude: -1.04435, longitude: 37.08148, floorLevel: 3, type: 'room_door', buildingId: 4, roomId: 6, isAccessible: true },
+    { id: 18, campusId: 1, name: 'Block B Room 102 (Microeconomics)', code: 'N-BLKB-R102', latitude: -1.04410, longitude: 37.08248, floorLevel: 1, type: 'room_door', buildingId: 5, roomId: 7, isAccessible: true },
+    { id: 19, campusId: 1, name: 'Block B Room 205 (Analytics Lab)', code: 'N-BLKB-R205', latitude: -1.04410, longitude: 37.08248, floorLevel: 2, type: 'room_door', buildingId: 5, roomId: 8, isAccessible: true },
+    { id: 20, campusId: 1, name: 'Block C Ground Floor Lobby', code: 'N-BLKC-F1', latitude: -1.04350, longitude: 37.08192, floorLevel: 1, type: 'indoor_hallway', buildingId: 6, isAccessible: true },
+    { id: 21, campusId: 1, name: 'Block C Room 204 (Structured Programming)', code: 'N-BLKC-R204', latitude: -1.04350, longitude: 37.08192, floorLevel: 2, type: 'room_door', buildingId: 6, roomId: 1, isAccessible: true, description: 'Room 204 East Wing on 2nd Floor' },
+    { id: 22, campusId: 1, name: 'Block C Room 101 (Physics Lab)', code: 'N-BLKC-R101', latitude: -1.04350, longitude: 37.08192, floorLevel: 1, type: 'room_door', buildingId: 6, roomId: 2, isAccessible: true },
+    { id: 23, campusId: 1, name: 'Block C Room 302 (Embedded Systems)', code: 'N-BLKC-R302', latitude: -1.04350, longitude: 37.08192, floorLevel: 3, type: 'room_door', buildingId: 6, roomId: 3, isAccessible: true },
+    { id: 24, campusId: 1, name: 'ICT Center AI Innovation Lab', code: 'N-ICT-AI', latitude: -1.04452, longitude: 37.08270, floorLevel: 1, type: 'room_door', buildingId: 7, roomId: 13, isAccessible: true },
+    { id: 25, campusId: 1, name: 'Health Centre Consultation Room', code: 'N-HLT-CONS', latitude: -1.04585, longitude: 37.08280, floorLevel: 1, type: 'room_door', buildingId: 8, roomId: 15, isAccessible: true },
+    { id: 26, campusId: 1, name: 'Student Centre Mess & Dining Entrance', code: 'N-MESS-ENT', latitude: -1.04528, longitude: 37.08218, floorLevel: 1, type: 'building_entrance', buildingId: 9, isAccessible: true },
+    { id: 27, campusId: 1, name: 'Student Centre Dean Advisory Office', code: 'N-STUD-DEAN', latitude: -1.04528, longitude: 37.08218, floorLevel: 2, type: 'room_door', buildingId: 9, roomId: 14, isAccessible: true },
+    { id: 28, campusId: 1, name: 'Graduation Pavilion Main Entry', code: 'N-PAV-ENT', latitude: -1.04292, longitude: 37.08108, floorLevel: 1, type: 'building_entrance', buildingId: 10, isAccessible: true },
+    { id: 29, campusId: 1, name: 'Sports Grounds Gate', code: 'N-SPORTS-GATE', latitude: -1.04260, longitude: 37.08258, floorLevel: 1, type: 'gate', buildingId: 11, isAccessible: true },
+    { id: 30, campusId: 1, name: 'Hostels H1 Foyer Entrance', code: 'N-HOSTEL-ENT', latitude: -1.04610, longitude: 37.08338, floorLevel: 1, type: 'building_entrance', buildingId: 12, isAccessible: true },
+    { id: 31, campusId: 1, name: 'Pedestrian Gate B (Town Side)', code: 'N-GATE-B', latitude: -1.04240, longitude: 37.08018, floorLevel: 1, type: 'gate', buildingId: 13, isAccessible: true },
     { id: 32, campusId: 1, name: 'East Promenade Junction', code: 'N-EAST-PROM', latitude: -1.04470, longitude: 37.08247, floorLevel: 1, type: 'path_junction', isAccessible: true, description: 'Crossway between Student Centre, ICT, and Health' },
     { id: 33, campusId: 1, name: 'North Pavilion Pathway', code: 'N-NORTH-PATH', latitude: -1.04310, longitude: 37.08137, floorLevel: 1, type: 'path_junction', isAccessible: true },
-    { id: 34, campusId: 1, name: 'School of Pharmacy Entrance (Block D)', code: 'N-PHARM-ENT', latitude: -1.04475, longitude: 37.08352, floorLevel: 1, type: 'building_entrance', buildingId: 14, isAccessible: true, description: 'Pharmacy Block main entrance' },
-    { id: 35, campusId: 1, name: 'Pharmacy Pharmacology Lab D2', code: 'N-PHARM-LAB', latitude: -1.04475, longitude: 37.08352, floorLevel: 2, type: 'room_door', buildingId: 14, roomId: 17, isAccessible: true },
-    { id: 36, campusId: 1, name: 'School of Medicine Entrance', code: 'N-MED-ENT', latitude: -1.04535, longitude: 37.08322, floorLevel: 1, type: 'building_entrance', buildingId: 15, isAccessible: true, description: 'Medical school atrium' },
-    { id: 37, campusId: 1, name: 'Medicine Anatomy Lab', code: 'N-MED-ANAT', latitude: -1.04535, longitude: 37.08322, floorLevel: 1, type: 'room_door', buildingId: 15, roomId: 18, isAccessible: true },
-    { id: 38, campusId: 1, name: 'School of Education Entrance (Block E)', code: 'N-BLKE-ENT', latitude: -1.04375, longitude: 37.08302, floorLevel: 1, type: 'building_entrance', buildingId: 16, isAccessible: true },
-    { id: 39, campusId: 1, name: 'MKU Chapel Sanctuary Foyer', code: 'N-CHAPEL-ENT', latitude: -1.04605, longitude: 37.08192, floorLevel: 1, type: 'building_entrance', buildingId: 17, isAccessible: true },
-    { id: 40, campusId: 1, name: 'Botanical Garden Central Gazebo', code: 'N-GARDEN-HUB', latitude: -1.04445, longitude: 37.08212, floorLevel: 1, type: 'landmark', buildingId: 18, isAccessible: true, description: 'Solar study benches and Wi-Fi garden' },
+    { id: 34, campusId: 1, name: 'School of Pharmacy Entrance (Block D)', code: 'N-PHARM-ENT', latitude: -1.04478, longitude: 37.08350, floorLevel: 1, type: 'building_entrance', buildingId: 14, isAccessible: true, description: 'Pharmacy Block main entrance' },
+    { id: 35, campusId: 1, name: 'Pharmacy Pharmacology Lab D2', code: 'N-PHARM-LAB', latitude: -1.04478, longitude: 37.08350, floorLevel: 2, type: 'room_door', buildingId: 14, roomId: 17, isAccessible: true },
+    { id: 36, campusId: 1, name: 'School of Medicine Entrance', code: 'N-MED-ENT', latitude: -1.04542, longitude: 37.08325, floorLevel: 1, type: 'building_entrance', buildingId: 15, isAccessible: true, description: 'Medical school atrium' },
+    { id: 37, campusId: 1, name: 'Medicine Anatomy Lab', code: 'N-MED-ANAT', latitude: -1.04542, longitude: 37.08325, floorLevel: 1, type: 'room_door', buildingId: 15, roomId: 18, isAccessible: true },
+    { id: 38, campusId: 1, name: 'School of Education Entrance (Block E)', code: 'N-BLKE-ENT', latitude: -1.04382, longitude: 37.08300, floorLevel: 1, type: 'building_entrance', buildingId: 16, isAccessible: true },
+    { id: 39, campusId: 1, name: 'MKU Chapel Sanctuary Foyer', code: 'N-CHAPEL-ENT', latitude: -1.04608, longitude: 37.08190, floorLevel: 1, type: 'building_entrance', buildingId: 17, isAccessible: true },
+    { id: 40, campusId: 1, name: 'Botanical Garden Central Gazebo', code: 'N-GARDEN-HUB', latitude: -1.04446, longitude: 37.08212, floorLevel: 1, type: 'landmark', buildingId: 18, isAccessible: true, description: 'Solar study benches and Wi-Fi garden' },
   ];
 
   // Campus Edges (Connecting graph nodes with distances in meters)
@@ -914,7 +921,7 @@ function getInitialSeedData(): DatabaseState {
     { id: 4, name: 'Dr. Jane Ndung\'u', email: 'jndungu@mku.ac.ke', phone: '+254 720 551 890', department: 'Mathematics', officeRoomId: 2 },
   ];
 
-  // Realistic Weekly Timetable for Aristote (Computer Science / IT Year 2)
+  // Realistic Weekly Timetable for a sample student (Computer Science / IT Year 2)
   const timetableEntries: TimetableEntry[] = [
     // Monday
     {
@@ -1176,6 +1183,8 @@ class DatabaseService {
       )
     `);
 
+    await this.pool.query(`ALTER TABLE campus_users ADD COLUMN IF NOT EXISTS semester INTEGER`);
+    await this.pool.query(`ALTER TABLE campus_users ADD COLUMN IF NOT EXISTS academic_calendar JSONB`);
     const campusState = await this.pool.query<{ data: Omit<DatabaseState, 'users' | 'passwords'> }>(
       'SELECT data FROM campus_state WHERE id = 1'
     );
@@ -1184,6 +1193,7 @@ class DatabaseService {
       seed.timetableEntries = [];
       this.state = { ...seed, ...campusState.rows[0].data, users: [], passwords: {} };
     } else {
+      this.importWorkbench();
       await this.saveState();
     }
 
@@ -1196,8 +1206,10 @@ class DatabaseService {
       student_id: string | null;
       program: string | null;
       year_of_study: number | null;
+      semester: number | null;
+      academic_calendar: AcademicCalendar | null;
       created_at: Date;
-    }>('SELECT id, email, name, role, password_hash, student_id, program, year_of_study, created_at FROM campus_users ORDER BY id');
+    }>('SELECT id, email, name, role, password_hash, student_id, program, year_of_study, semester, academic_calendar, created_at FROM campus_users ORDER BY id');
     this.state.users = users.rows.map(row => ({
       id: Number(row.id),
       email: row.email,
@@ -1206,6 +1218,8 @@ class DatabaseService {
       studentId: row.student_id || undefined,
       program: row.program || undefined,
       yearOfStudy: row.year_of_study || undefined,
+      semester: row.semester || undefined,
+      academicCalendar: row.academic_calendar || undefined,
       createdAt: row.created_at.toISOString(),
     }));
     this.state.passwords = Object.fromEntries(users.rows.map(row => [row.id, row.password_hash]));
@@ -1270,6 +1284,20 @@ class DatabaseService {
     const actualHash = crypto.scryptSync(passwordInput, salt, 64);
     const expectedHash = Buffer.from(storedHash, 'hex');
     return expectedHash.length === actualHash.length && crypto.timingSafeEqual(actualHash, expectedHash);
+  }
+
+  public async updateCalendar(id: number, calendar: AcademicCalendar): Promise<User> {
+    await this.pool.query(`UPDATE campus_users SET academic_calendar=$1 WHERE id=$2`, [JSON.stringify(calendar), id]);
+    const user = this.findUserById(id)!;
+    user.academicCalendar = calendar;
+    return user;
+  }
+
+  public async updateAcademicProfile(id: number, program: string, yearOfStudy: number, semester: number): Promise<User> {
+    await this.pool.query(`UPDATE campus_users SET program=$1, year_of_study=$2, semester=$3 WHERE id=$4`, [program, yearOfStudy, semester, id]);
+    const user = this.findUserById(id)!;
+    Object.assign(user, { program, yearOfStudy, semester });
+    return user;
   }
 
   public async createUser(user: Omit<User, 'id' | 'createdAt'>, passwordInput: string): Promise<User> {
@@ -1342,16 +1370,39 @@ class DatabaseService {
 
   // QR Queries
   public getQRLocations(): QRLocation[] {
-    return this.state.qrLocations;
+    return this.state.qrLocations.map(qr =>
+    {
+      const building =
+      this.state.buildings.find(
+        b => b.id === qr.buildingId
+      );
+      if (building) {
+        return {
+          ...qr,
+          latitude: building.latitude,
+          longitude: building.longitude
+        };
+      }
+      return qr;
+    } );
   }
 
   public getQRByCode(code: string): QRLocation | undefined {
-    return this.state.qrLocations.find(q => q.code.toUpperCase() === code.toUpperCase());
+    return this.state.qrLocations().find(q => q.code.toUpperCase() === code.toUpperCase());
   }
 
   // Timetable Queries
   public getTimetableForStudent(studentId: number): TimetableEntry[] {
-    return this.state.timetableEntries.filter(t => t.studentId === studentId);
+    const shared = this.getPublishedForStudent(studentId, 'teaching');
+    return (shared.length ? shared : this.state.timetableEntries.filter(t => t.studentId === studentId)).map(e=>{
+      const room=this.getRoomById(e.roomId),building=this.getBuildingById(room?.buildingId||e.buildingId);
+      return {...e,roomId:room?.id||0,roomName:room?.name||e.roomName,roomCode:room?.code||e.roomCode,buildingId:building?.id||0,buildingName:building?.name||e.buildingName,buildingCode:building?.code||e.buildingCode};
+    });
+  }
+  public getPublishedForStudent(studentId: number, kind: 'teaching' | 'exam'): TimetableEntry[] {
+    const u = this.findUserById(studentId);
+    if (!u?.program || !u.yearOfStudy || !u.semester) return [];
+    return (this.state.publishedSchedules || []).filter(s => s.kind === kind && s.program.trim().toLowerCase() === u.program!.trim().toLowerCase() && s.year === u.yearOfStudy && s.semester === u.semester).flatMap(s => s.entries.map(e => ({...e, studentId})));
   }
 
   public addTimetableEntry(entry: Omit<TimetableEntry, 'id'>): TimetableEntry {
@@ -1400,12 +1451,48 @@ class DatabaseService {
     return added;
   }
 
+  public importWorkbench() {
+    if(this.state.workbenchImported) return {added:0,updated:0,roomsAdded:0,alreadyImported:true};
+    const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const aliases: Record<string,string> = { ADMIN:'ADMIN', LIB:'LIB', SC:'STUD-CTR', HOSTEL:'HOSTEL-OFFICE' };
+    const ids = new Map<string, Building>();
+    let added = 0, updated = 0, roomsAdded = 0;
+    for (const old of legacyBuildings) {
+      const existing = this.state.buildings.find(b => normalize(b.code) === normalize(aliases[old.building_code] || old.building_code) || normalize(b.name) === normalize(old.building_name));
+      const latitude = Number(old.latitude), longitude = Number(old.longitude);
+      const building = this.saveBuilding(existing ? {...existing, latitude, longitude, openingHours:old.opening_time.slice(0,5)+" - "+old.closing_time.slice(0,5), ...(old.building_code === 'ADMIN' && existing.name === "Alumni Plaza & Chancellor's Tower (Administration)" ? {name:'Alumni Plaza (Administration)'} : {})} : {
+        campusId:1, name:old.building_name.trim(), code:aliases[old.building_code]||old.building_code, description:old.description, latitude, longitude,
+        floors:old.building_code==='CT'?8:old.building_code==='MLT'?3:1, category: ['FIN','HOSTEL','ADMIN'].includes(old.building_code) ? 'administrative' : 'academic', openingHours:old.opening_time.slice(0,5)+' - '+old.closing_time.slice(0,5)
+      });
+      ids.set(normalize(old.building_name), building);
+      if(existing) updated++; else added++;
+    }
+    for (const old of legacyVenues) {
+      const b = ids.get(normalize(old.building_name)); if (!b) continue;
+      const floor = /second/i.test(old.floor) ? 2 : /first/i.test(old.floor) ? 1 : 0;
+      const existing = this.state.rooms.find(r => r.buildingId === b.id && (normalize(r.name) === normalize(old.venue_name) || normalize(r.code) === normalize(old.venue_name)));
+      this.saveRoom({...existing, buildingId:b.id, name:existing?.name || old.venue_name, code:existing?.code || old.venue_name, floor, type:old.venue_type === 'Computer Lab' ? 'lab' : old.venue_type === 'Lecture Hall' ? 'lecture_hall' : old.venue_type === 'Office' ? 'office' : 'facility', capacity:existing?.capacity || 0, notes: 'Workbench floor: '+old.floor, nodeId:undefined});
+      if (!existing) roomsAdded++;
+    }
+    // The supplied teaching screenshot contains these venue codes. Their parent
+    // building is inferred from the CT/CC code; floor is intentionally unknown.
+    for(const [code,parent] of [['CT 8:1A','CT'],['CT 7:3A','CT'],['CT 8:3A','CT'],['CC 6','CC'],['CC 7','CC']]){
+      const b=this.state.buildings.find(b=>b.code===parent);if(!b)continue;
+      if(!this.state.rooms.some(r=>r.buildingId===b.id&&[r.name,r.code].some(v=>normalize(v)===normalize(code)))){
+        this.saveRoom({name:code,code,buildingId:b.id,floor:-1,capacity:0,type:'lecture_hall',notes:'Teaching timetable venue; parent inferred from code. Confirm building and floor on campus.'});roomsAdded++;
+      }
+    }
+    this.state.workbenchImported=true;
+    return {added, updated, roomsAdded};
+  }
+
   // Admin CRUD helper functions
   public saveBuilding(building: Omit<Building, 'id'> & { id?: number }): Building {
     if (building.id) {
       const idx = this.state.buildings.findIndex(b => b.id === building.id);
       if (idx >= 0) {
-        this.state.buildings[idx] = building as Building;
+        this.state.buildings[idx] = { ...this.state.buildings[idx], ...building } as Building;
+        for (const r of this.state.rooms.filter(r=>r.buildingId===building.id)) { r.buildingName=building.name; r.buildingCode=building.code; }
         return this.state.buildings[idx];
       }
     }

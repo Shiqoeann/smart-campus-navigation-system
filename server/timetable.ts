@@ -20,7 +20,7 @@ export function formatMinutesToTime(minutes: number): string {
 
 export function getCurrentDayName(dateObj?: Date): DayOfWeek {
   const d = dateObj || new Date();
-  const dayIndex = d.getDay(); // 0 is Sunday, 1 is Monday...
+  const dayIndex = new Date(d.toLocaleString("en-US",{timeZone:"Africa/Nairobi"})).getDay(); // 0 is Sunday, 1 is Monday...
   const map: Record<number, DayOfWeek> = {
     0: 'Sunday',
     1: 'Monday',
@@ -95,7 +95,7 @@ export function calculateNextClass(
   const currentDay = simulatedDay || getCurrentDayName(now);
   const currentMinutes = simulatedTimeStr
     ? parseTimeToMinutes(simulatedTimeStr)
-    : now.getHours() * 60 + now.getMinutes();
+    : parseTimeToMinutes(now.toLocaleTimeString("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit"}));
 
   const todayEntries = entries
     .filter(e => e.dayOfWeek === currentDay)
@@ -109,7 +109,7 @@ export function calculateNextClass(
     if (currentMinutes >= startM && currentMinutes < endM) {
       const room = db.getRoomById(entry.roomId);
       const building = db.getBuildingById(entry.buildingId);
-      const nodeId = room?.nodeId || building?.id;
+      const nodeId = room?.nodeId;
 
       return {
         hasClass: true,
@@ -129,7 +129,7 @@ export function calculateNextClass(
     if (startM > currentMinutes) {
       const room = db.getRoomById(entry.roomId);
       const building = db.getBuildingById(entry.buildingId);
-      const nodeId = room?.nodeId || building?.id;
+      const nodeId = room?.nodeId;
       const minsUntil = startM - currentMinutes;
 
       return {
@@ -157,7 +157,7 @@ export function calculateNextClass(
       const nextEntry = dayClasses[0];
       const room = db.getRoomById(nextEntry.roomId);
       const building = db.getBuildingById(nextEntry.buildingId);
-      const nodeId = room?.nodeId || building?.id;
+      const nodeId = room?.nodeId;
 
       return {
         hasClass: true,
@@ -180,7 +180,7 @@ export function calculateNextClass(
 export function getNextFreePeriod(studentId: number, day?: DayOfWeek): { isFreeNow: boolean; freeUntil?: string; message: string } {
   const currentDay = day || getCurrentDayName();
   const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const currentMinutes = parseTimeToMinutes(now.toLocaleTimeString("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit"}));
   const todayClasses = getTodayClasses(studentId, currentDay);
 
   if (!todayClasses.length) {
@@ -218,144 +218,4 @@ export function getNextFreePeriod(studentId: number, day?: DayOfWeek): { isFreeN
   };
 }
 
-// Extraction Parser for Uploaded Files (CSV, Text, JSON, OCR)
-export function parseTimetableText(
-  text: string,
-  buildingsList: Building[],
-  roomsList: Room[]
-): Omit<TimetableEntry, 'id' | 'studentId'>[] {
-  const entries: Omit<TimetableEntry, 'id' | 'studentId'>[] = [];
-  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-
-  let currentDay: DayOfWeek = 'Monday';
-
-  for (const line of lines) {
-    const lower = line.toLowerCase();
-
-    // Check if line indicates a day header
-    for (const d of DAYS_ORDER) {
-      if (lower.includes(d.toLowerCase())) {
-        currentDay = d;
-        break;
-      }
-    }
-
-    // Attempt to match CSV or tab/pipe delimited lines:
-    // Format: CourseCode, CourseName, Day, StartTime, EndTime, Building, Room, Lecturer
-    const parts = line.split(/[,;\t|]+/).map(p => p.trim());
-
-    if (parts.length >= 4) {
-      const maybeCourseCode = parts[0];
-      const maybeTime = parts.find(p => /\d{1,2}:\d{2}/.test(p));
-
-      if (maybeTime && maybeCourseCode.length >= 2) {
-        // Extract time range (e.g. 11:00-13:00 or 11:00 to 13:00 or separate columns)
-        let startTime = '09:00';
-        let endTime = '11:00';
-        const timeMatch = line.match(/(\d{1,2}:\d{2})\s*(?:-|to|–)\s*(\d{1,2}:\d{2})/i);
-
-        if (timeMatch) {
-          startTime = timeMatch[1].padStart(5, '0');
-          endTime = timeMatch[2].padStart(5, '0');
-        }
-
-        // Detect Day if in parts
-        for (const d of DAYS_ORDER) {
-          if (parts.some(p => p.toLowerCase() === d.toLowerCase())) {
-            currentDay = d;
-            break;
-          }
-        }
-
-        // Find Building & Room
-        let matchedBuilding = buildingsList[3] || buildingsList[0]; // Default Block A
-        let matchedRoom = roomsList[0];
-
-        for (const b of buildingsList) {
-          if (line.toLowerCase().includes(b.name.toLowerCase()) || line.toLowerCase().includes(b.code.toLowerCase())) {
-            matchedBuilding = b;
-            break;
-          }
-        }
-
-        for (const r of roomsList) {
-          if (line.toLowerCase().includes(r.code.toLowerCase()) || line.toLowerCase().includes(r.name.toLowerCase())) {
-            matchedRoom = r;
-            matchedBuilding = buildingsList.find(b => b.id === r.buildingId) || matchedBuilding;
-            break;
-          }
-        }
-
-        // Extract Course Name and Lecturer
-        const courseName = parts[1] || 'Lecture Module';
-        const lecturer = parts.find(p => p.toLowerCase().includes('dr.') || p.toLowerCase().includes('prof.') || p.toLowerCase().includes('mr.') || p.toLowerCase().includes('ms.')) || 'Course Lecturer';
-
-        entries.push({
-          courseCode: maybeCourseCode.toUpperCase(),
-          courseName,
-          dayOfWeek: currentDay,
-          startTime,
-          endTime,
-          buildingId: matchedBuilding.id,
-          buildingName: matchedBuilding.name,
-          buildingCode: matchedBuilding.code,
-          roomId: matchedRoom.id,
-          roomName: matchedRoom.name,
-          roomCode: matchedRoom.code,
-          lecturerName: lecturer,
-          colorTag: getColorTagForCourse(maybeCourseCode),
-          semester: 'Current Semester',
-        });
-      }
-    }
-  }
-
-  // If simple fallback heuristic didn't catch, create standard parsed template
-  if (entries.length === 0) {
-    return [
-      {
-        courseCode: 'BIT 2201',
-        courseName: 'Structured Programming',
-        dayOfWeek: 'Wednesday',
-        startTime: '11:00',
-        endTime: '13:00',
-        buildingId: 6,
-        buildingName: 'Block C (Engineering & Science Complex)',
-        buildingCode: 'BLOCK-C',
-        roomId: 1,
-        roomName: 'Room 204 (Advanced Computing & Software Lab)',
-        roomCode: 'C-204',
-        lecturerName: 'Dr. Kennedy Mwangi',
-        colorTag: 'emerald',
-        semester: 'Jan-Apr 2026',
-      },
-      {
-        courseCode: 'BBIT 3102',
-        courseName: 'Database Systems',
-        dayOfWeek: 'Monday',
-        startTime: '10:30',
-        endTime: '12:30',
-        buildingId: 4,
-        buildingName: 'Block A (Computing & Informatics)',
-        buildingCode: 'BLOCK-A',
-        roomId: 4,
-        roomName: 'Lab 1 (Networking & Cisco Lab)',
-        roomCode: 'A-LAB1',
-        lecturerName: 'Prof. Grace Wanjiku',
-        colorTag: 'blue',
-        semester: 'Jan-Apr 2026',
-      },
-    ];
-  }
-
-  return entries;
-}
-
-function getColorTagForCourse(code: string): string {
-  const colors = ['indigo', 'blue', 'emerald', 'amber', 'purple', 'rose', 'cyan', 'teal'];
-  let hash = 0;
-  for (let i = 0; i < code.length; i++) {
-    hash = code.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return colors[Math.abs(hash) % colors.length];
-}
+export {parseTimetableText} from '../src/scheduleParser';

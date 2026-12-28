@@ -43,7 +43,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regStudentId, setRegStudentId] = useState('');
-  const [regProgram, setRegProgram] = useState('Bachelor of Science in Information Technology');
+  const [regProgram, setRegProgram] = useState('');
 
   // Request state
   const [loading, setLoading] = useState(false);
@@ -95,7 +95,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           name: regName,
           email: regEmail,
           password: regPassword,
-          studentId: regStudentId || `MKU/${new Date().getFullYear()}/${Math.floor(10000 + Math.random() * 90000)}`,
+          studentId: regStudentId,
           program: regProgram,
         }),
       });
@@ -222,12 +222,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#676767] dark:text-[#b4b4b4] mb-1.5">
-                  {t.emailAddress}
+                  {portal === "student" ? "Registration number or email" : t.emailAddress}
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-[#8e8e8e] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
-                    type="email"
+                    type={portal === "student" ? "text" : "email"}
                     required
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
@@ -279,7 +279,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     required
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
-                    placeholder="Aristote Kuji"
+                    placeholder=""
                     className="w-full pl-10 pr-3.5 py-2 bg-[#f9f9f9] dark:bg-[#212121] border border-[#e5e5e5] dark:border-[#383838] rounded-xl text-xs text-[#0d0d0d] dark:text-white focus:outline-none"
                   />
                 </div>
@@ -325,6 +325,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </label>
                   <input
                     type="text"
+                    required
                     value={regStudentId}
                     onChange={(e) => setRegStudentId(e.target.value)}
                     placeholder="BIT/2024/76182"

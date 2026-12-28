@@ -14,22 +14,25 @@ import { translations, Language } from '../i18n';
 
 interface AIChatDrawerProps {
   isOpen: boolean;
+  initialQuery?:string;
   onClose: () => void;
   currentLocationName: string;
   nextClassEntry?: TimetableEntry | null;
   onNavigateToRoom: (roomQuery: string) => void;
   onViewBuildingOnMap: (buildingName: string) => void;
+  onAction: (action: NonNullable<AIChatMessage['suggestedActions']>[number]) => void;
   lang: Language;
 }
 
 export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
-  isOpen,
+  isOpen,initialQuery,
   onClose,
   currentLocationName,
   nextClassEntry,
   onNavigateToRoom,
   onViewBuildingOnMap,
   lang,
+  onAction,
 }) => {
   const t = translations[lang];
   const [messages, setMessages] = useState<AIChatMessage[]>([
@@ -56,6 +59,7 @@ export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
     }
   }, [messages, isOpen]);
 
+  useEffect(()=>{if(isOpen&&initialQuery)setInputQuery(initialQuery);},[isOpen,initialQuery]);
   if (!isOpen) return null;
 
   const handleSendMessage = async (queryText?: string) => {
@@ -76,35 +80,37 @@ export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('mku_token') || ''}` },
         body: JSON.stringify({
           query: textToSend,
-          current_location: currentLocationName || 'Main Gate',
+          currentLocationName: currentLocationName || undefined,
           next_class: nextClassEntry ? `${nextClassEntry.courseCode} in ${nextClassEntry.buildingName} ${nextClassEntry.roomName}` : undefined,
           language: lang,
         }),
       });
 
       const data = await response.json();
+      if (!response.ok) throw new Error(response.status===401?"Session expired. Please sign in again.":data.error || `HTTP ${response.status}`);
       const assistantMsg: AIChatMessage = {
         id: (Date.now() + 1).toString(),
         sender: 'assistant',
-        text: data.reply || (lang === 'sw' ? "Niko tayari kukusaidia katika Chuo Kikuu cha Mount Kenya." : "I'm ready to assist you around Mount Kenya University."),
-        model: data.model || 'kognitiv-core-v2.7',
-        suggestedActions: data.suggestedActions,
+        text: data.content || (lang === 'sw' ? "Niko tayari kukusaidia katika Chuo Kikuu cha Mount Kenya." : "I'm ready to assist you around Mount Kenya University."),
+        model: data.aiProvider || 'campus_brain',
+        suggestedActions: data.actions,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 
       setMessages(prev => [...prev, assistantMsg]);
+      const targets=assistantMsg.suggestedActions?.filter(a=>a.type==="view_building"&&a.payload?.buildingId)||[];
+      const target=new Set(targets.map(a=>a.payload.buildingId)).size===1?targets[0]:undefined;
+      if (target) onAction({ ...target, type: 'view_building' });
     } catch (err) {
       setMessages(prev => [
         ...prev,
         {
           id: (Date.now() + 1).toString(),
           sender: 'assistant',
-          text: lang === 'sw'
-            ? `Kipindi chako kinachofuata ni **${nextClassEntry?.courseName || 'Structured Programming'}** katika **${nextClassEntry?.buildingName || 'Block C'} - ${nextClassEntry?.roomName || 'Room 204'}**. Je, ungependa nikuongoze huko?`
-            : `Your next lecture is **${nextClassEntry?.courseName || 'Structured Programming'}** in **${nextClassEntry?.buildingName || 'Block C'} - ${nextClassEntry?.roomName || 'Room 204'}**. Would you like me to guide you there?`,
+          text: `Unable to contact the campus assistant. ${err instanceof Error ? err.message : 'Please retry.'}`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
@@ -143,7 +149,7 @@ export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
             </div>
             <p className="text-[11px] text-[#8e8e8e] flex items-center gap-1">
               <MapPin className="w-3 h-3 text-[#8e8e8e]" />
-              <span>{currentLocationName || 'Main Gate'}</span>
+              <span>{currentLocationName || undefined}</span>
             </p>
           </div>
         </div>
@@ -186,31 +192,12 @@ export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
               {/* Action Buttons inside Assistant Message */}
               {msg.sender === 'assistant' && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {msg.text.includes('Room 204') && (
-                    <button
-                      onClick={() => {
-                        onNavigateToRoom('Room 204');
-                        onClose();
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-[#f4f4f4] dark:bg-[#2f2f2f] text-[#0d0d0d] dark:text-white font-bold text-[11px] border border-[#e5e5e5] dark:border-[#424242] flex items-center gap-1.5 transition-colors"
-                    >
-                      <Compass className="w-3.5 h-3.5" />
-                      <span>{t.startNavigation} Room 204</span>
+                  {msg.suggestedActions?.map((action, i) => (
+                    <button key={i} onClick={() => { onAction(action); onClose(); }} className="px-3 py-1.5 rounded-lg border flex items-center gap-1.5 text-xs">
+                      <MapPin className="w-3.5 h-3.5" />{action.label}
                     </button>
-                  )}
+                  ))}
 
-                  {msg.text.includes('Library') && (
-                    <button
-                      onClick={() => {
-                        onViewBuildingOnMap('Dr. William S. Ruto Academic Library');
-                        onClose();
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-[#f4f4f4] dark:bg-[#2f2f2f] text-[#0d0d0d] dark:text-white font-bold text-[11px] border border-[#e5e5e5] dark:border-[#424242] flex items-center gap-1.5 transition-colors"
-                    >
-                      <MapPin className="w-3.5 h-3.5" />
-                      <span>{t.viewOnMap} Library</span>
-                    </button>
-                  )}
                 </div>
               )}
             </div>

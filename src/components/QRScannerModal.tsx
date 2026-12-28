@@ -31,7 +31,13 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
   const t = translations[lang];
   const [detectedQR, setDetectedQR] = useState<QRLocation | null>(null);
 
+  const [code,setCode]=useState(''),[error,setError]=useState('');
   if (!isOpen) return null;
+  const resolve=(value:string)=>{
+    const qr=qrLocations.find(q=>q.code.toLowerCase()===value.trim().toLowerCase());
+    if(!qr){setError('This code is not registered in the campus directory.');return;}
+    setError('');setDetectedQR(qr);onSelectQRLocation(qr);
+  };
 
   const handlePickPreset = (qr: QRLocation) => {
     setDetectedQR(qr);
@@ -71,7 +77,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                 </div>
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-wider text-blue-500">
-                    Location Synchronized
+                    Selected directory landmark
                   </span>
                   <h3 className="font-extrabold text-base text-[#0d0d0d] dark:text-white">
                     {detectedQR.name}
@@ -108,22 +114,24 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
               </div>
             </div>
           ) : (
-            /* SIMULATED CAMERA VIEWFINDER */
-            <div className="relative aspect-video rounded-3xl bg-[#0d0d0d] dark:bg-[#111111] overflow-hidden flex flex-col items-center justify-center border border-[#e5e5e5] dark:border-[#383838] shadow-inner group">
-              <div className="w-40 h-40 border-2 border-dashed border-white/60 dark:border-white/40 rounded-2xl flex items-center justify-center relative">
-                <div className="w-full h-0.5 bg-blue-500 shadow-md shadow-blue-500/50 absolute top-1/2 -translate-y-1/2 animate-pulse" />
-                <Camera className="w-8 h-8 text-white/40" />
-              </div>
-              <p className="text-xs text-white/70 font-semibold mt-3 text-center px-4">
-                Point camera at the campus QR Plaque near doors & pillars
-              </p>
+            <div className="border rounded-2xl p-4 space-y-3">
+              <p className="text-sm">Scan a photo of a registered campus QR label, or enter the code printed on it.</p>
+              <label className="block text-sm font-semibold">QR photo<input className="block mt-2 w-full" type="file" accept="image/*" capture="environment" onChange={async e=>{
+                const file=e.target.files?.[0];if(!file)return;
+                try{const Detector=(globalThis as any).BarcodeDetector;
+                  if(!Detector){setError('QR photo detection is unavailable on this browser. Enter the printed code instead.');return;}
+                  const image=await createImageBitmap(file);try{const codes=await new Detector({formats:['qr_code']}).detect(image);if(codes.length!==1){setError('Take a clear photo containing one QR code.');return;}resolve(codes[0].rawValue);}finally{image.close();}
+                }catch{setError('Unable to read this QR photo. Enter the code manually.');}
+              }}/></label>
+              <form className="flex gap-2" onSubmit={e=>{e.preventDefault();resolve(code);}}><input className="border rounded-lg p-2 flex-1 min-w-0" placeholder="Registered QR code" value={code} onChange={e=>setCode(e.target.value)}/><button className="bg-purple-700 text-white rounded-lg px-3">Find</button></form>
+              {error&&<p className="text-sm text-red-600" role="alert">{error}</p>}
             </div>
           )}
 
           {/* SIMULATED PRESET QR BEACONS */}
           <div className="space-y-3 pt-2">
             <h4 className="text-xs font-black uppercase text-[#8e8e8e] tracking-wider">
-              {t.simulateQr}
+              Choose a demo landmark (not live GPS)
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

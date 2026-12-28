@@ -159,7 +159,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-extrabold text-xs text-[#0d0d0d] dark:text-white truncate">
-                            {b.name}
+                            {b.name}{b.sideName ? ` (${b.sideName})` : ''}
                           </span>
                           <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#ffffff] dark:bg-[#2f2f2f] text-[#0d0d0d] dark:text-white border border-[#e5e5e5] dark:border-[#424242]">
                             {b.code}

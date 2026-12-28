@@ -1,0 +1,11 @@
+building_id,building_name,building_code,description,opening_time,closing_time,latitude,longitude,created_at,map_x,map_y
+1,"Alumni plaza",ADMIN,"Main Administration Offices",08:00:00,17:00:00,-1.04677000,37.08554100,"2026-07-08 10:56:53",200,150
+2,"ICT Block",MLT,"Computer Laboratories and ICT Offices",08:00:00,20:00:00,-1.04572500,37.08509100,"2026-07-08 10:56:53",NULL,NULL
+3,Library,LIB,"Main Campus Library",08:00:00,21:00:00,-1.04606500,37.08543700,"2026-07-08 10:56:53",300,250
+4,"BL5 Hall",BL5,"Lecture Hall Block 5",08:00:00,18:00:00,-1.04653200,37.08476400,"2026-07-08 10:56:53",150,450
+5,"CC 1 -8 ",CC,"Lecture halls Classroom ",08:00:00,18:00:00,-1.04511300,37.08482300,"2026-07-08 10:56:53",NULL,NULL
+6,"FLT ",FLT,"Lecture halls Classroom opposite CC ",08:00:00,18:00:00,-1.04511800,37.08457600,"2026-07-08 10:56:53",NULL,NULL
+7,"Finance Office",FIN,"Student Finance Office",08:00:00,17:00:00,-1.04613700,37.08544000,"2026-07-08 10:56:53",NULL,NULL
+8,"Hostel Office",HOSTEL,"Accommodation Services",08:00:00,17:00:00,-1.04642400,37.08476600,"2026-07-08 10:56:53",NULL,NULL
+9,"Student Centre",SC,"Student Welfare and Clubs",08:00:00,18:00:00,-1.04375900,37.08469900,"2026-07-08 10:56:53",NULL,NULL
+10,"Chancellors tower",CT,"Tallest lecture hall",07:00:00,20:00:00,-1.04419600,37.08482300,"2026-07-08 10:56:53",NULL,NULL

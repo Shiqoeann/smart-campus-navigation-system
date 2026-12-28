@@ -1,0 +1,6 @@
+CourseCode,CourseName,Day,StartTime,EndTime,Building,Room,Lecturer
+DEMO3101,Machine Learning (Demo),Monday,09:00,11:00,,IT LAB IV,Demo Lecturer A
+DEMO3102,Database Systems (Demo),Tuesday,10:00,12:00,,CC 1,Demo Lecturer B
+DEMO3103,Natural Language Processing (Demo),Wednesday,13:00,15:00,,IT LAB I,Demo Lecturer C
+DEMO3104,Software Engineering (Demo),Thursday,08:00,10:00,,CT 3:4,Demo Lecturer D
+DEMO3105,Data Analytics (Demo),Friday,11:00,13:00,,CC 2,Demo Lecturer E

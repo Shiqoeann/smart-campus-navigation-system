@@ -57,6 +57,11 @@ interface CampusMapProps {
 
 type MapLayerType = 'streets' | 'osm' | 'satellite' | 'terrain';
 
+const MKU_MAIN_GATE = { lat: -1.04655, lng: 37.08059 };
+const MKU_CAMPUS_CENTER = { lat: -1.046604, lng: 37.085263 };
+const ICT_INNOVATION_CENTER = { lat: -1.04455, lng: 37.08282 };
+const MKU_BLOCK_C = { lat: -1.0435, lng: 37.08192 };
+
 // Category color mappings for crisp, normal, accessible map visuals
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string; dot: string }> = {
   academic: { bg: '#ffffff', text: '#581c87', border: '#7c3aed', dot: '#7c3aed' },
@@ -102,19 +107,19 @@ export const CampusMap: React.FC<CampusMapProps> = ({
   const [mapMode, setMapMode] = useState<MapLayerType>('streets');
   const [activeFilter, setActiveFilter] = useState<'all' | 'academic' | 'library' | 'health' | 'services' | 'qr'>('all');
   const [accessibleOnly, setAccessibleOnly] = useState<boolean>(false);
-  const [startNodeId, setStartNodeId] = useState<number>(1);
-  const [destNodeId, setDestNodeId] = useState<number>(21);
+  const [startNodeId, setStartNodeId] = useState<number>(0);
+  const [destNodeId, setDestNodeId] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
 
   // 3D Campus Tour State
-  const [isTourActive, setIsTourActive] = useState<boolean>(true);
+  const [isTourActive, setIsTourActive] = useState<boolean>(false);
   const [activeTourLandmark, setActiveTourLandmark] = useState<CampusTourLandmark | null>(MKU_TOUR_LANDMARKS[0]);
   const [is3DTilt, setIs3DTilt] = useState<boolean>(false);
 
   // Live GPS Tracking State
   const [isLiveGpsTracking, setIsLiveGpsTracking] = useState<boolean>(false);
-  const [liveUserCoords, setLiveUserCoords] = useState<{ lat: number; lng: number } | null>(externalUserPosition);
+  const [liveUserCoords, setLiveUserCoords] = useState<{ lat: number; lng: number } | null>(externalUserPosition ?? null);
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsWatchId, setGpsWatchId] = useState<number | null>(null);
 
@@ -133,8 +138,8 @@ export const CampusMap: React.FC<CampusMapProps> = ({
       navigator.geolocation.clearWatch(gpsWatchId);
       setGpsWatchId(null);
       setIsLiveGpsTracking(false);
-      // Fallback to MKU Main Gate
-      setLiveUserCoords({ lat: -1.04655, lng: 37.08059 });
+      // Fallback to the user’s known campus location when GPS is unavailable.
+      setLiveUserCoords(null);
       return;
     }
 
@@ -155,9 +160,9 @@ export const CampusMap: React.FC<CampusMapProps> = ({
       },
       (err) => {
         console.warn('Geolocation warning (simulating MKU Campus position):', err.message);
-        // If real GPS is unavailable or blocked, simulate MKU Gate A
-        setLiveUserCoords({ lat: -1.04655, lng: 37.08059 });
-        setGpsAccuracy(5);
+        // If real GPS is unavailable or blocked, keep the user inside the campus building area.
+        setLiveUserCoords(null);
+        setGpsAccuracy(null);setIsLiveGpsTracking(false);alert("GPS unavailable. Select a landmark or try again.");
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
@@ -222,7 +227,7 @@ export const CampusMap: React.FC<CampusMapProps> = ({
     if (!mapContainerRef.current) return;
     if (mapInstanceRef.current) return;
 
-    const mkuCenter: [number, number] = [-1.04482, 37.08162];
+    const mkuCenter: [number, number] = [MKU_CAMPUS_CENTER.lat, MKU_CAMPUS_CENTER.lng];
 
     const map = L.map(mapContainerRef.current, {
       center: mkuCenter,
@@ -245,14 +250,15 @@ export const CampusMap: React.FC<CampusMapProps> = ({
     // Scale control bottom right
     L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 
-    // Campus boundary outline (Mount Kenya University Thika Main Campus Zone)
+    // Campus boundary outline tuned to the active school cluster around the user's exact center point.
     const campusPerimeter: [number, number][] = [
-      [-1.04350, 37.07920],
-      [-1.04280, 37.08250],
-      [-1.04400, 37.08420],
-      [-1.04680, 37.08380],
-      [-1.04780, 37.08120],
-      [-1.04690, 37.07950],
+      [-1.04790, 37.08420],
+      [-1.04710, 37.08720],
+      [-1.04490, 37.08760],
+      [-1.04370, 37.08570],
+      [-1.04360, 37.08390],
+      [-1.04550, 37.08300],
+      [-1.04720, 37.08360],
     ];
 
     const boundary = L.polygon(campusPerimeter, {
@@ -335,7 +341,7 @@ export const CampusMap: React.FC<CampusMapProps> = ({
 
     // A. Render Buildings with distinct, readable purple/custom pins
     buildings.forEach(b => {
-      if (activeFilter !== 'all' && activeFilter !== 'qr') {
+      if (selectedBuilding?.id !== b.id && activeFilter !== 'all' && activeFilter !== 'qr') {
         if (activeFilter === 'academic' && b.category !== 'academic') return;
         if (activeFilter === 'library' && b.category !== 'library') return;
         if (activeFilter === 'health' && b.category !== 'health') return;
@@ -381,7 +387,7 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                 background: ${palette.dot};
                 box-shadow: 0 0 5px ${palette.dot};
               "></span>
-              <span>${b.name.length > 24 ? b.code : b.name}</span>
+              <span>${b.sideName ? `${b.name} • ${b.sideName}` : (b.name.length > 24 ? b.code : b.name)}</span>
             </div>
             <div style="
               width: 0;
@@ -406,10 +412,10 @@ export const CampusMap: React.FC<CampusMapProps> = ({
             ${b.category} • ${b.code}
           </div>
           <div style="font-size: 13px; font-weight: 800; color: #1e1035; margin-top: 2px;">
-            ${b.name}
+            ${b.name}${b.sideName ? ` (${b.sideName})` : ''}
           </div>
           <div style="font-size: 11px; color: #6b7280; margin-top: 3px;">
-            ${b.floors} floors • ${b.description || ''}
+            ${b.sideName ? `Side: ${b.sideName} • ` : ''}${b.floors} floors • ${b.description || ''}
           </div>
           <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #f3e8ff; display: flex; justify-content: space-between; align-items: center;">
             <span style="font-size: 11px; font-weight: 600; color: #7c3aed;">
@@ -511,6 +517,12 @@ export const CampusMap: React.FC<CampusMapProps> = ({
       L.marker([effectivePosition.lat, effectivePosition.lng], { icon: userIcon, zIndexOffset: 1000 }).addTo(group);
     }
   }, [buildings, activeFilter, selectedBuilding, qrLocations, liveUserCoords, externalUserPosition]);
+
+  useEffect(() => {
+    if (selectedBuilding && mapInstanceRef.current) {
+      setActiveFilter("all");setMobileDrawerOpen(true);mapInstanceRef.current.flyTo([selectedBuilding.latitude, selectedBuilding.longitude], 18);
+    }
+  }, [selectedBuilding]);
 
   // 4. Draw Active Navigation Route with Ultra-Clear Purple/Blue Walking Line
   useEffect(() => {
@@ -789,7 +801,7 @@ export const CampusMap: React.FC<CampusMapProps> = ({
             <button
               onClick={() => {
                 if (mapInstanceRef.current) {
-                  mapInstanceRef.current.setView([-1.04482, 37.08162], 17, { animate: true });
+                  mapInstanceRef.current.setView([MKU_CAMPUS_CENTER.lat, MKU_CAMPUS_CENTER.lng], 17, { animate: true });
                 }
               }}
               className="p-2.5 bg-white/95 dark:bg-[#171717]/95 backdrop-blur-md rounded-2xl shadow-lg border border-purple-100 dark:border-[#383838] text-gray-800 dark:text-gray-100 hover:bg-purple-50 dark:hover:bg-[#2f2f2f] transition-colors flex items-center gap-2 text-xs font-bold"
@@ -880,8 +892,8 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                   <Navigation className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="font-extrabold text-sm text-gray-900 dark:text-white">{t.routePlanner}</h2>
-                  <p className="text-[10px] font-medium text-purple-700 dark:text-purple-300">{t.campusSubtitle}</p>
+                  <h2 className="font-extrabold text-sm text-gray-900 dark:text-white">Route preview (unverified paths)</h2>
+                  <p className="text-[10px] font-medium text-purple-700 dark:text-purple-300">Stored map data; verify paths and entrances on site.</p>
                 </div>
               </div>
               
@@ -915,6 +927,7 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                     }}
                     className="w-full bg-transparent text-xs font-bold text-gray-900 dark:text-white outline-none cursor-pointer truncate"
                   >
+                    <option value={0}>Choose starting landmark</option>
                     <optgroup label="Campus Gates & Landmarks">
                       <option value={1}>Main Gate (Gate A) - General Kago Rd</option>
                       <option value={5}>Central Campus Fountain (Roundabout)</option>
@@ -970,6 +983,7 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                     }}
                     className="w-full bg-transparent text-xs font-bold text-gray-900 dark:text-white outline-none cursor-pointer truncate"
                   >
+                    <option value={0}>Choose destination</option>
                     <optgroup label="Lecture Rooms & Laboratories">
                       <option value={21}>Block C — Room 204 (Advanced Software Lab)</option>
                       <option value={15}>Block A — Cisco & Networking Lab 1</option>
@@ -1114,8 +1128,13 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                   {selectedBuilding.code}
                 </div>
                 <h3 className="font-extrabold text-base text-gray-900 dark:text-white leading-tight">
-                  {selectedBuilding.name}
+                  {selectedBuilding.name}{selectedBuilding.sideName ? ` (${selectedBuilding.sideName})` : ''}
                 </h3>
+                {selectedBuilding.sideName && (
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300 mt-1">
+                    Side: {selectedBuilding.sideName}
+                  </p>
+                )}
                 <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 leading-relaxed">
                   {selectedBuilding.description}
                 </p>
@@ -1132,7 +1151,8 @@ export const CampusMap: React.FC<CampusMapProps> = ({
               <div className="pt-2 flex flex-col gap-2">
                 <button
                   onClick={() => {
-                    const bNode = nodes.find(n => n.buildingId === selectedBuilding.id) || nodes[0];
+                    const bNode = nodes.find(n => n.buildingId === selectedBuilding.id);
+                    if(!bNode){alert("No verified route entrance for this building. Use its map pin.");return;}
                     setDestNodeId(bNode.id);
                     onCalculateRoute(startNodeId, bNode.id, accessibleOnly);
                   }}
@@ -1203,10 +1223,10 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                           </div>
                           <div>
                             <h4 className="text-xs font-bold text-gray-900 dark:text-white leading-snug group-hover:text-purple-600 transition-colors">
-                              {b.name}
+                              {b.name}{b.sideName ? ` (${b.sideName})` : ''}
                             </h4>
                             <span className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">
-                              {(b.category || 'academic').toUpperCase()} • {b.floors} {b.floors === 1 ? (t.floor || 'Floor') : (t.floors || 'Floors')}
+                              {(b.category || 'academic').toUpperCase()} • {b.sideName ? `Side ${b.sideName} • ` : ''}{b.floors} {b.floors === 1 ? (t.floor || 'Floor') : (t.floors || 'Floors')}
                             </span>
                           </div>
                         </div>
@@ -1214,8 +1234,9 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                         <button
                           onClick={e => {
                             e.stopPropagation();
-                            const bNode = nodes.find(n => n.buildingId === b.id) || nodes[0];
-                            setDestNodeId(bNode.id);
+                            const bNode = nodes.find(n => n.buildingId === b.id);
+                            if(!bNode){alert("No verified route entrance for this building. Use its map pin.");return;}
+                    setDestNodeId(bNode.id);
                             onCalculateRoute(startNodeId, bNode.id, accessibleOnly);
                           }}
                           className="p-2 rounded-xl bg-purple-50 dark:bg-[#383838] text-purple-700 dark:text-purple-300 hover:bg-purple-600 hover:text-white text-xs font-bold transition-colors"

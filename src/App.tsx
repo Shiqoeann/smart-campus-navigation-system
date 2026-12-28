@@ -1,3 +1,4 @@
+import {SharedSchedules} from './components/SharedSchedules';
 import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { MobileNavigation } from './components/MobileNavigation';
@@ -26,6 +27,11 @@ import {
   FavoritePlace,
 } from './types';
 import { Language, translations } from './i18n';
+
+const MKU_MAIN_GATE = { lat: -1.04655, lng: 37.08059 };
+const MKU_SCHOOL_COORDS = { lat: -1.046604, lng: 37.085263 };
+const ICT_INNOVATION_CENTER = { lat: -1.04455, lng: 37.08282 };
+const MKU_BLOCK_C = { lat: -1.0435, lng: 37.08192 };
 
 const DEFAULT_FAVORITES: FavoritePlace[] = [
   {
@@ -129,6 +135,7 @@ export function App() {
   const [nodes, setNodes] = useState<CampusNode[]>([]);
   const [edges, setEdges] = useState<CampusEdge[]>([]);
   const [qrLocations, setQrLocations] = useState<QRLocation[]>([]);
+  const [publishedTimetable,setPublishedTimetable]=useState(false);
   const [timetableEntries, setTimetableEntries] = useState<TimetableEntry[]>([]);
   const [nextClass, setNextClass] = useState<NextClassResponse | null>(null);
   const [todayClasses, setTodayClasses] = useState<TimetableEntry[]>([]);
@@ -137,18 +144,16 @@ export function App() {
   const [activeRoute, setActiveRoute] = useState<NavigationRoute | null>(null);
   const [selectedBuilding, setSelectedBuilding] = useState<Building | null>(null);
   const [targetDestinationNodeId, setTargetDestinationNodeId] = useState<number | null>(null);
-  const [destinationName, setDestinationName] = useState<string>('Block C — Room 204');
-  const [currentLocationName, setCurrentLocationName] = useState<string>('Main Gate (Gate A)');
-  const [currentNodeId, setCurrentNodeId] = useState<number>(1);
-  const [userPosition, setUserPosition] = useState<{ lat: number; lng: number } | null>({
-    lat: -1.04655,
-    lng: 37.08059,
-  });
+  const [destinationName, setDestinationName] = useState<string>('');
+  const [currentLocationName, setCurrentLocationName] = useState<string>('Location not selected');
+  const [currentNodeId, setCurrentNodeId] = useState<number>(0);
+  const [userPosition, setUserPosition] = useState<{ lat: number; lng: number } | null>(null);
 
   // Modal & Drawer Visibility States
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isQROpen, setIsQROpen] = useState(false);
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
+  const [aiQuery,setAIQuery]=useState("");
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isWalkingHUDOpen, setIsWalkingHUDOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -210,6 +215,7 @@ export function App() {
     try {
       const ttData = await safeFetchJson<any>('/api/timetable');
       if (ttData) {
+        setPublishedTimetable(Boolean(ttData.published));
         setTimetableEntries(ttData.entries || (Array.isArray(ttData) ? ttData : []));
       }
 
@@ -255,10 +261,12 @@ export function App() {
 
   // 2. Route Calculation Handler
   const handleCalculateRoute = async (startId: number, destId: number, accessible: boolean = false) => {
+    if(!startId||!destId){setActiveRoute(null);return;}
     try {
+      const headers = getAuthHeaders(true);
       const res = await fetch('/api/navigation/route', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           startNodeId: startId,
           destinationNodeId: destId,
@@ -269,7 +277,7 @@ export function App() {
       const data = await res.json();
       if (res.ok && data.success) {
         setActiveRoute(data);
-      }
+      } else {setActiveRoute(null);alert(data.error||data.message||"No connected route found.");}
     } catch (err) {
       console.error('Route calculation error:', err);
     }
@@ -277,44 +285,27 @@ export function App() {
 
   // 3. "TAKE ME TO MY NEXT CLASS" Master Flow
   const handleNavigateToNextClass = () => {
-    const nextEntry = nextClass?.entry;
-    // Default to Block C Room 204 node (#21) if not explicitly set
-    const destNode = nextEntry?.nodeId || 21;
-    const destLabel = nextEntry
-      ? `${nextEntry.buildingName} - ${nextEntry.roomName}`
-      : 'Block C — Room 204';
-
-    setDestinationName(destLabel);
-    setTargetDestinationNodeId(destNode);
-    handleCalculateRoute(currentNodeId || 1, destNode, false);
-    setActiveTab('map');
+    if(nextClass?.entry) handleNavigateToClass(nextClass.entry);
+    else alert('No upcoming class is available.');
   };
 
   // 4. Navigate to a specific timetable class
   const handleNavigateToClass = (entry: TimetableEntry) => {
-    const destNode = entry.nodeId || 21;
-    setDestinationName(`${entry.buildingName} - ${entry.roomName}`);
-    setTargetDestinationNodeId(destNode);
-    handleCalculateRoute(currentNodeId || 1, destNode, false);
-    setActiveTab('map');
+    const building = buildings.find(b=>b.id===entry.buildingId);
+    if (!building) {alert('This venue has not been mapped yet.');return;}
+    setActiveRoute(null);setSelectedBuilding(building);setActiveTab('map');
   };
 
   // 5. Navigate to a Room from Global Search or Map
-  const handleNavigateToRoom = (room: Room) => {
-    const destNode = room.nodeId || 21;
-    setDestinationName(`${room.buildingName} - ${room.name} (${room.code})`);
-    setTargetDestinationNodeId(destNode);
-    handleCalculateRoute(currentNodeId || 1, destNode, false);
-    setActiveTab('map');
+  const showBuilding = (id:number) => {
+    const b=buildings.find(b=>b.id===id);
+    if(!b){alert('This venue is not linked to a building yet.');return;}
+    setActiveRoute(null);setSelectedBuilding(b);setActiveTab('map');
   };
-
-  // 6. Navigate to a Favorite
-  const handleNavigateToFavorite = (fav: FavoritePlace) => {
-    const destNode = fav.nodeId || 1;
-    setDestinationName(fav.name);
-    setTargetDestinationNodeId(destNode);
-    handleCalculateRoute(currentNodeId || 1, destNode, false);
-    setActiveTab('map');
+  const handleNavigateToRoom = (room:Room) => showBuilding(room.buildingId);
+  const handleNavigateToFavorite = (fav:FavoritePlace) => {
+    const b=buildings.find(b=>b.name===fav.buildingName)||buildings.find(b=>b.id===nodes.find(n=>n.id===fav.nodeId)?.buildingId);
+    if(b)showBuilding(b.id);else alert('This favourite is not linked to a building.');
   };
 
   const handleViewOnMapFavorite = (fav: FavoritePlace) => {
@@ -326,22 +317,14 @@ export function App() {
   };
 
   // 7. Navigate to a Facility
-  const handleNavigateToFacility = (facility: Facility) => {
-    const bNode = nodes.find(n => n.buildingId === facility.buildingId) || nodes[0];
-    setDestinationName(facility.name);
-    setTargetDestinationNodeId(bNode.id);
-    handleCalculateRoute(currentNodeId || 1, bNode.id, false);
-    setActiveTab('map');
-  };
+  const handleNavigateToFacility = (facility: Facility) => showBuilding(facility.buildingId||0);
 
   // 8. QR Scanner Selection
   const handleSelectQRLocation = (qr: QRLocation) => {
     setCurrentLocationName(qr.name);
     setCurrentNodeId(qr.nodeId);
     setUserPosition({ lat: qr.latitude, lng: qr.longitude });
-    if (activeRoute) {
-      handleCalculateRoute(qr.nodeId, targetDestinationNodeId || 21, false);
-    }
+    setActiveRoute(null);setActiveTab("map");
   };
 
   // 9. Add & Save Extracted Timetable
@@ -356,11 +339,10 @@ export function App() {
         headers,
         body: JSON.stringify({ entries: newEntries }),
       });
-      if (res.ok) {
-        refreshTimetable();
-      }
+      if (!res.ok) throw new Error("Unable to save timetable.");
+      await refreshTimetable();
     } catch (e) {
-      console.error('Error saving timetable:', e);
+      throw e;
     }
   };
 
@@ -494,6 +476,7 @@ export function App() {
           {activeTab === 'dashboard' && (
             <StudentDashboard
               user={currentUser}
+              onProfileUpdated={u=>{setCurrentUser(u);refreshTimetable();}}
               nextClass={nextClass}
               todayClasses={todayClasses}
               buildings={buildings}
@@ -541,7 +524,7 @@ export function App() {
               currentLocationName={currentLocationName}
               onStartWalkingHUD={() => setIsWalkingHUDOpen(true)}
               onAskAIAboutLocation={(name) => {
-                setIsAIChatOpen(true);
+                setAIQuery("Where is "+name+"?");setIsAIChatOpen(true);
               }}
               targetDestinationNodeId={targetDestinationNodeId}
               lang={lang}
@@ -551,6 +534,8 @@ export function App() {
           {activeTab === 'timetable' && (
             <TimetableSchedule
               entries={timetableEntries}
+              published={publishedTimetable}
+              profile={currentUser}
               onNavigateToClass={handleNavigateToClass}
               onViewOnMap={(entry) => {
                 handleNavigateToClass(entry);
@@ -574,6 +559,7 @@ export function App() {
             />
           )}
 
+          {activeTab === 'admin' && currentUser.role !== 'STUDENT' && <SharedSchedules buildings={buildings} rooms={rooms} user={currentUser}/>}
           {activeTab === 'admin' && (
             <AdminPanel
               buildings={buildings}
@@ -585,13 +571,15 @@ export function App() {
                 const token = localStorage.getItem('mku_token');
                 const headers: Record<string, string> = { 'Content-Type': 'application/json' };
                 if (token) headers['Authorization'] = `Bearer ${token}`;
-                await fetch('/api/admin/buildings', {
-                  method: 'POST',
+                const response = await fetch(b.id ? `/api/admin/buildings/${b.id}` : '/api/admin/buildings', {
+                  method: b.id ? 'PUT' : 'POST',
                   headers,
                   body: JSON.stringify(b),
                 });
+                if(!response.ok) throw Error('Building save failed');
                 fetchCampusData();
               }}
+              onImportWorkbench={currentUser.role === 'SUPER_ADMIN' ? async()=>{const r=await fetch('/api/admin/import-workbench',{method:'POST',headers:{Authorization:`Bearer ${localStorage.getItem('mku_token')}`}});if(!r.ok)throw Error('Import failed');await fetchCampusData();}:undefined}
               onDeleteBuilding={async (id) => {
                 const token = localStorage.getItem('mku_token');
                 const headers: Record<string, string> = {};
@@ -603,11 +591,12 @@ export function App() {
                 const token = localStorage.getItem('mku_token');
                 const headers: Record<string, string> = { 'Content-Type': 'application/json' };
                 if (token) headers['Authorization'] = `Bearer ${token}`;
-                await fetch('/api/admin/rooms', {
-                  method: 'POST',
+                const response = await fetch(r.id?'/api/admin/rooms/'+r.id:'/api/admin/rooms', {
+                  method: r.id?'PUT':'POST',
                   headers,
                   body: JSON.stringify(r),
                 });
+                if(!response.ok) throw Error('Venue save failed');
                 fetchCampusData();
               }}
               onDeleteRoom={async (id) => {
@@ -664,7 +653,7 @@ export function App() {
 
       {/* TIMETABLE UPLOAD & CORRECTION MODAL */}
       <TimetableUploadModal
-        isOpen={isUploadModalOpen}
+        isOpen={isUploadModalOpen && !!currentUser}
         onClose={() => setIsUploadModalOpen(false)}
         buildings={buildings}
         rooms={rooms}
@@ -684,15 +673,23 @@ export function App() {
       {/* FLOATING AI ASSISTANT DRAWER */}
       <AIChatDrawer
         isOpen={isAIChatOpen}
-        onClose={() => setIsAIChatOpen(false)}
+        initialQuery={aiQuery}
+        onClose={() => {setIsAIChatOpen(false);setAIQuery("");}}
         currentLocationName={currentLocationName}
         nextClassEntry={nextClass?.entry}
+        onAction={(action) => {
+          if (action.type === 'view_timetable') { setActiveTab('timetable'); return; }
+          const b = buildings.find(item => item.id === action.payload?.buildingId);
+          if (b) { setActiveRoute(null); setSelectedBuilding(b); }
+          setActiveTab('map');
+          // Existing pathway graph is not geographically verified; do not plot it from chat.
+        }}
         onNavigateToRoom={(rQuery) => {
           const r = rooms.find(item => item.name.toLowerCase().includes(rQuery.toLowerCase()) || item.code.toLowerCase().includes(rQuery.toLowerCase()));
           if (r) {
             handleNavigateToRoom(r);
           } else {
-            handleNavigateToNextClass();
+            alert("No matching venue in directory.");
           }
         }}
         onViewBuildingOnMap={(bName) => {

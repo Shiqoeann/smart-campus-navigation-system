@@ -21,9 +21,10 @@ interface AdminPanelProps {
   nodes: CampusNode[];
   edges: CampusEdge[];
   qrLocations: QRLocation[];
-  onAddBuilding: (b: Omit<Building, 'id'>) => void;
+  onAddBuilding: (b: Omit<Building, 'id'> & {id?:number}) => Promise<void>;
+  onImportWorkbench?: () => Promise<void>;
   onDeleteBuilding: (id: number) => void;
-  onAddRoom: (r: Omit<Room, 'id'>) => void;
+  onAddRoom: (r: Omit<Room, 'id'> & {id?:number}) => Promise<void>;
   onDeleteRoom: (id: number) => void;
   onResetDatabase: () => void;
   lang: Language;
@@ -36,6 +37,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   edges,
   qrLocations,
   onAddBuilding,
+  onImportWorkbench,
   onDeleteBuilding,
   onAddRoom,
   onDeleteRoom,
@@ -46,58 +48,72 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<'buildings' | 'rooms' | 'nodes' | 'qr'>('buildings');
   
   // Building Form State
+  const [editId,setEditId]=useState<number|undefined>();
+  const [notice,setNotice]=useState('');
+  const [roomEdit,setRoomEdit]=useState<number|undefined>();
+  const [hours,setHours]=useState('');
+  const [roomType,setRoomType]=useState<Room['type']>('lecture_hall');
   const [newBName, setNewBName] = useState('');
   const [newBCode, setNewBCode] = useState('');
   const [newBCategory, setNewBCategory] = useState<'academic' | 'library' | 'administrative' | 'health' | 'services' | 'sports'>('academic');
   const [newBFloors, setNewBFloors] = useState(3);
-  const [newBLat, setNewBLat] = useState(-1.0448);
-  const [newBLng, setNewBLng] = useState(37.0816);
+  const [newBLat, setNewBLat] = useState<number|string>('');
+  const [newBLng, setNewBLng] = useState<number|string>('');
   const [newBDesc, setNewBDesc] = useState('');
 
   // Room Form State
   const [newRName, setNewRName] = useState('');
   const [newRCode, setNewRCode] = useState('');
   const [newRBuildingId, setNewRBuildingId] = useState(buildings[0]?.id || 1);
-  const [newRFloor, setNewRFloor] = useState(1);
-  const [newRCapacity, setNewRCapacity] = useState(50);
+  const [newRFloor, setNewRFloor] = useState(-1);
+  const [newRCapacity, setNewRCapacity] = useState(0);
 
-  const handleCreateBuilding = (e: React.FormEvent) => {
+  const handleCreateBuilding = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newBName || !newBCode) return;
-    onAddBuilding({
+    if (!newBName || !newBCode || newBLat==='' || newBLng==='') return;
+    try { await onAddBuilding({
+      id:editId, campusId:1,
       name: newBName,
       code: newBCode,
       category: newBCategory,
       floors: Number(newBFloors),
       latitude: Number(newBLat),
       longitude: Number(newBLng),
+      openingHours:hours,
       description: newBDesc || `${newBName} at MKU Main Campus.`,
     });
+    setEditId(undefined); setNotice('Building saved');
+    } catch(e) {setNotice(String(e)); return;}
     setNewBName('');
     setNewBCode('');
-    setNewBDesc('');
+    setNewBDesc('');setHours('');setNewBLat('');setNewBLng('');
   };
 
-  const handleCreateRoom = (e: React.FormEvent) => {
+  const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRName || !newRCode) return;
+    if (!newRName) return;
     const b = buildings.find(item => item.id === Number(newRBuildingId));
-    onAddRoom({
+    if (!b) {setNotice("Select a building");return;}
+    try { await onAddRoom({
+      id:roomEdit, type:roomType,
       name: newRName,
-      code: newRCode,
+      code: newRCode||newRName,
       buildingId: Number(newRBuildingId),
       buildingName: b?.name || 'Block A',
       buildingCode: b?.code || 'BLK-A',
       floor: Number(newRFloor),
       capacity: Number(newRCapacity),
-      nodeId: nodes[0]?.id || 1,
+      nodeId: undefined,
     });
+    setNotice('Venue saved');setRoomEdit(undefined); } catch(e) {setNotice(String(e));return;}
     setNewRName('');
     setNewRCode('');
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      {notice && <p role="status">{notice}</p>}
+      {onImportWorkbench && <button className="border rounded p-2" onClick={async()=>{if(!confirm('Import supplied Workbench venues and update matched building coordinates? Back up PostgreSQL first.'))return;try{await onImportWorkbench();setNotice('Workbench import complete');}catch(e){setNotice(String(e));}}}>Import Workbench buildings and venues</button>}
       
       {/* 1. TOP HEADER BANNER */}
       <div className="bg-[#ffffff] dark:bg-[#171717] text-[#0d0d0d] dark:text-[#f9f9f9] p-6 rounded-3xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border border-[#e5e5e5] dark:border-[#383838] shadow-xs">
@@ -118,13 +134,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={onResetDatabase}
-          className="px-4 py-2.5 bg-[#f4f4f4] dark:bg-[#212121] hover:bg-[#ececec] dark:hover:bg-[#2f2f2f] text-[#0d0d0d] dark:text-white font-bold text-xs rounded-xl flex items-center gap-2 transition-colors border border-[#e5e5e5] dark:border-[#383838]"
-        >
-          <RefreshCw className="w-4 h-4" />
-          <span>Reset MKU Dataset</span>
-        </button>
+
       </div>
 
       {/* 2. SUB-TABS */}
@@ -219,7 +229,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <input
                     type="number"
                     min={1}
-                    max={10}
+                    max={40}
                     value={newBFloors}
                     onChange={e => setNewBFloors(Number(e.target.value))}
                     className="w-full p-2.5 rounded-xl bg-[#f9f9f9] dark:bg-[#212121] border border-[#e5e5e5] dark:border-[#383838] font-semibold text-[#0d0d0d] dark:text-white focus:outline-none"
@@ -244,7 +254,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <div>
-                <label className="font-bold text-[#8e8e8e] block mb-1">Description</label>
+                <label className="block">Latitude <input required type="number" step="any" min="-90" max="90" value={newBLat} onChange={e=>setNewBLat(e.target.value)}/></label>
+                <label className="block">Longitude <input required type="number" step="any" min="-180" max="180" value={newBLng} onChange={e=>setNewBLng(e.target.value)}/></label>
+                <label className="block">Opening hours <input className="border rounded p-1 w-full" value={hours} onChange={e=>setHours(e.target.value)} placeholder="08:00 - 17:00"/></label><label className="font-bold text-[#8e8e8e] block mb-1">Description</label>
                 <textarea
                   rows={2}
                   value={newBDesc}
@@ -258,7 +270,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="submit"
                 className="w-full py-2.5 bg-[#0d0d0d] hover:bg-[#262626] text-white dark:bg-white dark:hover:bg-[#ececec] dark:text-[#0d0d0d] font-bold rounded-xl shadow-xs transition-colors"
               >
-                {t.addBuilding}
+                {editId ? "Save building changes" : t.addBuilding}
               </button>
             </form>
           </div>
@@ -284,7 +296,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <button
-                  onClick={() => onDeleteBuilding(b.id)}
+                  onClick={() => {setEditId(b.id);setNewBName(b.name);setNewBCode(b.code);setNewBLat(b.latitude);setNewBLng(b.longitude);setNewBFloors(b.floors);setNewBDesc(b.description);setHours(b.openingHours||'');setNewBCategory(b.category as typeof newBCategory);window.scrollTo(0,0);}}
+                >Edit coordinates / building</button><button onClick={() => onDeleteBuilding(b.id)}
                   className="p-2 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -342,6 +355,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <div>
+                <label>Floor (-1 = unknown, 0 = ground) <input type="number" value={newRFloor} onChange={e=>setNewRFloor(Number(e.target.value))}/></label>
+                <label>Venue type <select value={roomType} onChange={e=>setRoomType(e.target.value as Room['type'])}>{['lecture_hall','lab','office','seminar','auditorium','facility'].map(t=><option key={t}>{t}</option>)}</select></label>
                 <label className="font-bold text-[#8e8e8e] block mb-1">Building</label>
                 <select
                   value={newRBuildingId}
@@ -358,7 +373,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="submit"
                 className="w-full py-2.5 bg-[#0d0d0d] hover:bg-[#262626] text-white dark:bg-white dark:hover:bg-[#ececec] dark:text-[#0d0d0d] font-bold rounded-xl shadow-xs transition-colors"
               >
-                {t.addRoom}
+                {roomEdit?"Save venue changes":"Add venue"}
               </button>
             </form>
           </div>
@@ -375,14 +390,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {r.code}
                     </span>
                     <span className="text-xs text-[#8e8e8e] font-bold">
-                      {r.buildingName} • Floor {r.floor} • Cap: {r.capacity}
+                      {r.buildingName} • {r.floor<0?"Floor not verified":"Floor "+r.floor} • Capacity: {r.capacity||"Unknown"}
                     </span>
                   </div>
                   <h4 className="text-sm font-extrabold text-[#0d0d0d] dark:text-white mt-1">{r.name}</h4>
                 </div>
 
+                <button className="text-purple-600 text-xs underline" onClick={()=>{setRoomEdit(r.id);setNewRName(r.name);setNewRCode(r.code);setNewRBuildingId(r.buildingId);setNewRFloor(r.floor);setRoomType(r.type);setNewRCapacity(r.capacity);window.scrollTo(0,0);}}>Edit</button>
                 <button
-                  onClick={() => onDeleteRoom(r.id)}
+                  onClick={() => {if(confirm("Remove this venue? Existing timetable text will be preserved."))onDeleteRoom(r.id);}}
                   className="p-2 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />

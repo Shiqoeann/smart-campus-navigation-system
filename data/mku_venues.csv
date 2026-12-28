@@ -1,0 +1,14 @@
+venue_id,venue_name,venue_type,floor,building_name,latitude,longitude
+11,"Admissions Office",Office,"Ground Floor","Alumni plaza",-1.04677000,37.08554100
+12,"Finance Office",Office,"Ground Floor","Alumni plaza",-1.04677000,37.08554100
+8,"BL 5 HALL","Lecture Hall","Ground Floor","BL5 Hall",-1.04653200,37.08476400
+6,"CC 1","Lecture Hall","Ground Floor","CC 1 -8 ",-1.04511300,37.08482300
+7,"CC 2","Lecture Hall","Ground Floor","CC 1 -8 ",-1.04511300,37.08482300
+10,"CT 3:4","Lecture Hall","Ground Floor","Chancellors tower",-1.04419600,37.08482300
+9,"FLT HALL II","Lecture Hall","Ground Floor","FLT ",-1.04511800,37.08457600
+1,"IT LAB I","Computer Lab","Second floor","ICT Block",-1.04572500,37.08509100
+2,"IT LAB II","Computer Lab","first floor","ICT Block",-1.04572500,37.08509100
+3,"IT LAB III","Computer Lab","First Floor","ICT Block",-1.04572500,37.08509100
+4,"IT LAB IV","Computer Lab","Ground Floor","ICT Block",-1.04572500,37.08509100
+5,"IT LAB V","Computer Lab","Ground Floor","ICT Block",-1.04572500,37.08509100
+13,"Reading Area",Library,"Ground Floor",Library,-1.04606500,37.08543700

@@ -1,0 +1,32 @@
+flowchart TD
+    S["Students / campus users"] --> UI
+    L["Lecturer / administrator"] --> UI
+    subgraph Client["Browser — React + TypeScript"]
+        UI["Dashboard · Campus map · AI chat · Admin panel"]
+        OCR["Timetable OCR / file parsing"]
+        GPS["Browser GPS / QR input"]
+        UI <--> OCR
+        UI <--> GPS
+    end
+    UI <-->|"REST / JSON · JWT"| API
+    UI <-->|"Map tiles"| Tiles["OpenStreetMap / imagery providers"]
+    subgraph Backend["Node.js / Express"]
+        API["REST API + role checks"]
+        AI["Campus assistant / intent matching"]
+        NAV["Dijkstra graph routing"]
+        TT["Teaching timetable service"]
+        DIR["Campus directory / QR service"]
+        API --> AI
+        API --> NAV
+        API --> TT
+        API --> DIR
+        AI --> TT
+        AI --> DIR
+        AI -.->|"Optional interpretation"| LLM["Hosted AI provider"]
+        AI --> DBL["Database service"]
+        NAV --> DBL
+        TT --> DBL
+        DIR --> DBL
+        API --> DBL
+    end
+    DBL <-->|"SQL / JSONB"| DB[("PostgreSQL 16")]
